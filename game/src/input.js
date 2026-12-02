@@ -1,0 +1,80 @@
+// Keyboard + mouse, read every frame. One place owns the key map so the
+// sim, the shots and the live game all press the same buttons.
+
+export const KEYS = {
+  throttle: ['ArrowUp', 'KeyW'],
+  brake: ['ArrowDown', 'KeyS'],
+  left: ['ArrowLeft', 'KeyA'],
+  right: ['ArrowRight', 'KeyD'],
+  nitro: ['KeyN'],
+  pit: ['KeyX'],
+  pause: ['Escape', 'KeyP'],
+  restart: ['KeyR'],
+  select: ['Digit1', 'Digit2', 'Digit3'],
+  confirm: ['Enter', 'Space'],
+};
+
+export function createInput() {
+  return {
+    down: new Set(),
+    throttle: false,
+    brake: false,
+    steer: 0,
+    nitro: false,
+    pit: false,
+    pressed: new Set(), // edge-triggered keys, consumed once per frame
+  };
+}
+
+export function attachInput(input, target = globalThis) {
+  const keyHandler = (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+    if (e.type === 'keydown' && !e.repeat) {
+      input.down.add(e.code);
+      input.pressed.add(e.code);
+    }
+    if (e.type === 'keyup') input.down.delete(e.code);
+  };
+  target.addEventListener('keydown', keyHandler);
+  target.addEventListener('keyup', keyHandler);
+  return () => {
+    target.removeEventListener('keydown', keyHandler);
+    target.removeEventListener('keyup', keyHandler);
+  };
+}
+
+function anyDown(input, codes) {
+  return codes.some((c) => input.down.has(c));
+}
+
+function anyPressed(input, codes) {
+  return codes.some((c) => input.pressed.has(c));
+}
+
+// Read the held state into the frame's input object. Edge keys (nitro,
+// pit, restart, pause) are true only on the frame they were pressed.
+export function readInput(input) {
+  const out = {
+    throttle: anyDown(input, KEYS.throttle),
+    brake: anyDown(input, KEYS.brake),
+    steer: (anyDown(input, KEYS.right) ? 1 : 0) - (anyDown(input, KEYS.left) ? 1 : 0),
+    nitro: anyPressed(input, KEYS.nitro),
+    pit: anyPressed(input, KEYS.pit),
+    pause: anyPressed(input, KEYS.pause),
+    restart: anyPressed(input, KEYS.restart),
+    confirm: anyPressed(input, KEYS.confirm),
+    select: [1, 2, 3].find((n) => anyPressed(input, [`Digit${n}`])) ?? 0,
+  };
+  input.pressed.clear();
+  return out;
+}
+
+// Mouse: click the car cards on the select screen, click to confirm.
+export function attachMouse(input, element) {
+  const handler = (e) => {
+    const rect = element.getBoundingClientRect();
+    input.mouse = { x: e.clientX - rect.left, y: e.clientY - rect.top, clicked: true };
+  };
+  element.addEventListener('pointerdown', handler);
+  return () => element.removeEventListener('pointerdown', handler);
+}

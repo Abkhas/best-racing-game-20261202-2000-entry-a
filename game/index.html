@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberline GP — Sunset Coast</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --gold: #ffb347;
+    --gold-deep: #ff7a2e;
+    --ink: #1d1430;
+    --paper: #f5f0e6;
+    --red: #d8232a;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #241a33; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .serif { font-family: Georgia, 'Times New Roman', serif; }
+
+  /* ---- HUD: one skin, gold borders, sunset orange ---- */
+  #hud { position: fixed; inset: 0; pointer-events: none; font-family: Georgia, 'Times New Roman', serif; color: var(--paper); }
+  .cluster { position: absolute; text-shadow: 0 2px 6px rgba(0,0,0,0.75); }
+  .panel { background: rgba(20,12,30,0.72); border: 2px solid var(--gold); border-radius: 10px; padding: 6px 12px; }
+  #hud-top { top: 12px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #hud-lap { font-size: 44px; font-weight: bold; letter-spacing: 2px; color: var(--gold); line-height: 1; }
+  #hud-time { font-size: 20px; margin-top: 2px; }
+  #hud-corner { font-size: 15px; color: #ffd98a; margin-top: 2px; letter-spacing: 1px; }
+  #hud-left { top: 12px; left: 14px; }
+  #hud-pos { font-size: 40px; font-weight: bold; color: var(--gold); line-height: 1; }
+  #hud-pos .dim { font-size: 22px; color: var(--paper); }
+  #hud-gap, #hud-chaser { font-size: 17px; margin-top: 3px; }
+  #hud-gap { color: #ff8fa0; }
+  #hud-chaser { color: #8ff0c0; }
+  #hud-right { top: 12px; right: 14px; text-align: right; }
+  #hud-minimap { width: 190px; height: 150px; border: 2px solid var(--gold); border-radius: 10px; background: rgba(20,12,30,0.72); }
+  #hud-rival-next { font-size: 14px; margin-top: 6px; color: #ffd98a; max-width: 200px; }
+  #hud-rain { font-size: 14px; margin-top: 3px; color: #7aa0ff; }
+  #hud-speedo { right: 16px; bottom: 14px; text-align: right; }
+  #hud-speed { font-size: 64px; font-weight: bold; color: #fff; line-height: 0.9; }
+  #hud-speed small { font-size: 18px; color: var(--gold); }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; justify-content: flex-end; }
+  .bar-label { font-size: 14px; letter-spacing: 1px; }
+  .bar { width: 150px; height: 12px; border: 2px solid var(--gold); border-radius: 6px; background: rgba(0,0,0,0.5); overflow: hidden; }
+  .bar > div { height: 100%; background: var(--gold); }
+  #hud-decisions { bottom: 14px; left: 50%; transform: translateX(-50%); text-align: center; font-size: 15px; line-height: 1.55; }
+  #hud-decisions b { color: var(--gold); }
+  #hud-headline { top: 24%; left: 50%; transform: translate(-50%, -50%); font-size: 84px; font-weight: bold; color: #ffd23a; letter-spacing: 2px; white-space: nowrap; transition: opacity 0.2s; }
+  #hud-message { top: 34%; left: 50%; transform: translateX(-50%); font-size: 24px; font-weight: bold; color: #ff6a5a; white-space: nowrap; transition: opacity 0.2s; }
+  #hud-speedlines { position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    background: repeating-linear-gradient(90deg, transparent 0 90px, rgba(255,255,255,0.10) 90px 92px, transparent 92px 190px); }
+
+  /* ---- Screens ---- */
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: Georgia, 'Times New Roman', serif; color: var(--paper); text-align: center; }
+  #screen-title { background: linear-gradient(180deg, rgba(20,10,40,0.25) 0%, rgba(20,10,40,0.55) 100%); }
+  #screen-title h1 { font-size: 92px; margin: 0; color: var(--gold); letter-spacing: 4px; text-shadow: 0 4px 18px rgba(0,0,0,0.8); }
+  #screen-title h2 { font-size: 26px; margin: 6px 0 18px; color: #ffd98a; letter-spacing: 3px; }
+  #title-rule { font-size: 21px; max-width: 720px; line-height: 1.5; }
+  .press { margin-top: 26px; font-size: 20px; color: #fff; letter-spacing: 2px; animation: blink 1.4s infinite; }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  #screen-cars { background: linear-gradient(180deg, rgba(20,10,40,0.30) 0%, rgba(20,10,40,0.45) 100%); justify-content: flex-start; padding-top: 9vh; }
+  #screen-cars h1 { font-size: 52px; margin: 0 0 4px; color: var(--gold); letter-spacing: 3px; }
+  #screen-cars .press { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); margin-top: 0; }
+  #screen-cars p.sub { font-size: 18px; margin: 0 0 22px; color: #ffd98a; }
+  .car-row { display: flex; gap: 26px; }
+  .car-card { width: 300px; padding: 18px 20px; background: rgba(20,12,30,0.82); border: 3px solid #6b5a8a; border-radius: 14px; cursor: pointer; text-align: left; }
+  .car-card.selected { border-color: var(--gold); box-shadow: 0 0 24px rgba(255,179,71,0.55); }
+  .car-card h3 { margin: 0; font-size: 30px; letter-spacing: 2px; }
+  .car-card .tag { font-size: 14px; letter-spacing: 2px; color: var(--gold); margin: 2px 0 10px; }
+  .car-card .blurb { font-size: 15px; line-height: 1.45; min-height: 64px; }
+  .car-card .stats { font-size: 16px; line-height: 1.7; margin-top: 8px; }
+  .car-card .bonus { font-size: 15px; color: #8ff0c0; margin-top: 8px; }
+  .car-card .key { margin-top: 12px; font-size: 14px; color: #ffd98a; }
+  #screen-finish { background: linear-gradient(180deg, rgba(20,10,40,0.30) 0%, rgba(20,10,40,0.78) 100%); }
+  #finish-head { font-size: 72px; font-weight: bold; color: var(--gold); margin: 0; letter-spacing: 3px; text-shadow: 0 4px 18px rgba(0,0,0,0.8); }
+  #finish-time { font-size: 56px; font-weight: bold; color: #fff; margin: 4px 0 0; }
+  #finish-reason { font-size: 20px; color: #ffd98a; margin: 6px 0 14px; letter-spacing: 1px; }
+  #finish-ledger { width: 460px; background: rgba(20,12,30,0.82); border: 2px solid var(--gold); border-radius: 12px; padding: 12px 20px; font-size: 18px; }
+  .ledger-row { display: flex; justify-content: space-between; padding: 4px 0; }
+  .ledger-total { border-top: 2px solid var(--gold); margin-top: 6px; padding-top: 8px; font-weight: bold; color: var(--gold); font-size: 22px; }
+  #finish-meta { font-size: 17px; margin-top: 14px; line-height: 1.6; }
+  #screen-pause { background: rgba(10,6,20,0.6); font-size: 44px; font-weight: bold; letter-spacing: 3px; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Emberline GP: draft the leader, drift the hairpin, don't touch the wall"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="hud-speedlines"></div>
+
+<div id="hud" style="display:none">
+  <div class="cluster" id="hud-top">
+    <div id="hud-lap">LAP 1/3</div>
+    <div id="hud-time">0:00.000</div>
+    <div id="hud-corner">T5 THE LONG STRAIGHT</div>
+  </div>
+  <div class="cluster panel" id="hud-left">
+    <div id="hud-pos">P8<span class="dim" id="hud-field">/8</span></div>
+    <div id="hud-gap"></div>
+    <div id="hud-chaser"></div>
+  </div>
+  <div class="cluster" id="hud-right">
+    <canvas id="hud-minimap" width="190" height="150"></canvas>
+    <div id="hud-rival-next"></div>
+    <div id="hud-rain"></div>
+  </div>
+  <div class="cluster" id="hud-speedo">
+    <div id="hud-speed">0 <small>KM/H</small></div>
+    <div class="bar-row"><span class="bar-label" id="hud-nitro">NITRO 2</span><div class="bar"><div id="hud-nitro-bar" style="width:66%"></div></div></div>
+    <div class="bar-row"><span class="bar-label" id="hud-tyres">TYRES 100%</span><div class="bar"><div id="hud-tyre-bar" style="width:100%"></div></div></div>
+  </div>
+  <div class="cluster" id="hud-decisions">
+    <b>[D] DRAFT</b> +12 km/h behind VEX — or pull out and pass &nbsp;·&nbsp; <b>[N] NITRO</b> +30 km/h, 3 s — now or the last straight<br>
+    <b>[T] PUSH</b> hard corners wear tyres 1.2% — grip drops below 40% &nbsp;·&nbsp; <b>[X] PIT</b> 8 s, fresh tyres
+  </div>
+  <div class="cluster" id="hud-headline"></div>
+  <div class="cluster" id="hud-message"></div>
+</div>
+
+<div class="screen" id="screen-title" style="display:none">
+  <h1>EMBERLINE GP</h1>
+  <h2>SUNSET COAST · 4.2 KM · 3 LAPS · 8 CARS</h2>
+  <div id="title-rule"></div>
+  <div class="press">PRESS ENTER — PICK YOUR CAR</div>
+</div>
+
+<div class="screen" id="screen-cars" style="display:none">
+  <h1>PICK YOUR CAR</h1>
+  <p class="sub">Three cars. Three ways to win. Click a card — click again to race.</p>
+  <div class="car-row">
+    <div class="car-card selected" data-car="ember">
+      <h3>EMBER</h3><div class="tag">TOP SPEED</div>
+      <div class="blurb">Fastest on the straight. Loose in the hairpin — drift it or lose it.</div>
+      <div class="stats">TOP 268 KM/H · ACCEL 14.5<br>GRIP 0.82 · DRAFT +12</div>
+      <div class="bonus">NITRO +1 per clean drift</div>
+      <div class="key">PRESS 1</div>
+    </div>
+    <div class="car-card" data-car="grip">
+      <h3>GRIP</h3><div class="tag">CORNERING</div>
+      <div class="blurb">Sticks to the hairpin at full throttle. Gives the straight away.</div>
+      <div class="stats">TOP 238 KM/H · ACCEL 13.0<br>GRIP 0.98 · DRAFT +10</div>
+      <div class="bonus">TYRES wear half as fast</div>
+      <div class="key">PRESS 2</div>
+    </div>
+    <div class="car-card" data-car="draft">
+      <h3>DRAFT</h3><div class="tag">SLIPSTREAM</div>
+      <div class="blurb">Lives in the slipstream. Quickest off the line, hungry for VEX.</div>
+      <div class="stats">TOP 248 KM/H · ACCEL 16.5<br>GRIP 0.88 · DRAFT +18</div>
+      <div class="bonus">SLIPSTREAM +18 km/h</div>
+      <div class="key">PRESS 3</div>
+    </div>
+  </div>
+  <div class="press">ENTER — LIGHTS OUT</div>
+</div>
+
+<div class="screen" id="screen-finish" style="display:none">
+  <div id="finish-head">FINISH — P1</div>
+  <div id="finish-time">4:12.860</div>
+  <div id="finish-reason">OVERTAKE ON THE LAST STRAIGHT</div>
+  <div id="finish-ledger"></div>
+  <div id="finish-meta"><span id="finish-best"></span><br><span id="finish-top"></span><br><span id="finish-stats"></span></div>
+  <div class="press">PRESS R — RACE AGAIN</div>
+</div>
+
+<div class="screen" id="screen-pause" style="display:none">PAUSED — ESC TO RACE</div>
+
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
