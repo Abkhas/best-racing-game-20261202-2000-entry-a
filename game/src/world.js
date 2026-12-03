@@ -2,7 +2,7 @@
 // sound: the node sim imports this file and plays whole races, and the
 // browser renderer reads the same state. One step = one frame (1/60 s).
 
-import { CARS, MECHANICS, RIVALS, TRACK } from './config.js';
+import { CARS, CHAMPIONSHIP_POINTS, MECHANICS, RIVALS, TRACK } from './config.js';
 import { poseAt, speedLimitMs, cornerAt } from './track.js';
 
 const KMH = 1 / 3.6;
@@ -440,6 +440,17 @@ export function fmtLap(ms) {
   const s = Math.floor((ms % 60000) / 1000);
   const milli = Math.round(ms % 1000);
   return `${m}:${String(s).padStart(2, '0')}.${String(milli).padStart(3, '0')}`;
+}
+
+// The championship table: every car ordered by progress, points by place.
+// The finish screen prints it, so the season's scale is on screen.
+export function championshipStandings(state) {
+  const entries = [
+    { name: 'YOU', number: state.car.number, color: state.car.color, isPlayer: true, prog: state.prog },
+    ...state.rivals.map((r) => ({ name: r.name, number: r.number, color: r.color, isPlayer: false, prog: r.prog })),
+  ];
+  entries.sort((a, b) => b.prog - a.prog);
+  return entries.map((e, i) => ({ ...e, position: i + 1, points: CHAMPIONSHIP_POINTS[i] ?? 0 }));
 }
 
 // Track the fastest speed the player ever reached (for the finish proof).

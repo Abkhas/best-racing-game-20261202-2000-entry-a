@@ -4,7 +4,8 @@
 // window.__shotReady when it has been painted twice.
 
 import { CARS, RULE_LINE, SAVE_STATE, formatTime } from './config.js';
-import { createRace, finishRace, nearestRivalAhead, nearestRivalBehind, sOf, stepRace, fmtLap } from './world.js';
+import { createRace, championshipStandings, finishRace, nearestRivalAhead, nearestRivalBehind, sOf, stepRace, fmtLap } from './world.js';
+import { mulberry32 } from './random.js';
 import { cornerAt } from './track.js';
 import { attachInput, attachMouse, createInput, readInput } from './input.js';
 import { createAudio, ensureAudio, playEventSound, updateAudio } from './audio.js';
@@ -77,6 +78,39 @@ function fillFinish() {
     total.append(a, b);
     ledger.append(total);
   }
+  // Championship standings after round 1 — the scale ledger, on screen.
+  const standings = document.getElementById('finish-standings');
+  if (standings) {
+    standings.innerHTML = '';
+    const h = document.createElement('h3');
+    h.textContent = 'CHAMPIONSHIP · ROUND 1/3';
+    standings.append(h);
+    for (const row of championshipStandings(state)) {
+      const div = document.createElement('div');
+      div.className = `stand-row${row.isPlayer ? ' me' : ''}`;
+      const a = document.createElement('span');
+      a.textContent = `P${row.position} · #${row.number} ${row.name}`;
+      const b = document.createElement('span');
+      b.textContent = `${row.points} PTS`;
+      div.append(a, b);
+      standings.append(div);
+    }
+  }
+  // Confetti pieces on the finish screen itself: coloured squares along
+  // the top edge, where the 3D confetti cannot reach behind the panel.
+  const screen = document.getElementById('screen-finish');
+  if (screen) {
+    for (const old of screen.querySelectorAll('.finish-confetti')) old.remove();
+    const confRng = mulberry32(777);
+    const colors = ['#ffd23a', '#d8232a', '#f5f0e6', '#19b37a', '#2e7de8', '#ff8fb0'];
+    for (let i = 0; i < 26; i++) {
+      const s = document.createElement('span');
+      s.className = 'finish-confetti';
+      const size = 8 + Math.floor(confRng() * 10);
+      s.style.cssText = `position:absolute;width:${size}px;height:${(size * 0.7).toFixed(0)}px;background:${colors[i % colors.length]};left:${(confRng() * 100).toFixed(1)}%;top:${(confRng() * 14).toFixed(1)}%;transform:rotate(${Math.floor(confRng() * 180)}deg);opacity:0.95;pointer-events:none;`;
+      screen.append(s);
+    }
+  }
 }
 
 function pickCar(id) {
@@ -140,6 +174,8 @@ function frame(now) {
   }
 
   // HUD reads these every frame.
+  // Rain arrives on the final lap — visual only, the physics never change.
+  state.raining = state.lap >= 3 && (state.screen === 'race' || state.screen === 'finish');
   state._ahead = nearestRivalAhead(state);
   state._behind = nearestRivalBehind(state);
   state._corner = cornerAt(sOf(state.prog));

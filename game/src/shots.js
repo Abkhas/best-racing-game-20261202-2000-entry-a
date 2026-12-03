@@ -27,13 +27,27 @@ function baseRace(carId = 'ember') {
 }
 
 function placeField(state, playerProg) {
-  // VEX 0.4 s ahead, JUNO 0.3 s behind, the rest spread down the lap.
+  // VEX gapAheadS ahead, JUNO gapBehindS behind, the rest spread down the lap.
   const speed = SAVE_STATE.speedKmh / 3.6;
-  const gaps = { vex: 0.4 * speed, juno: -0.3 * speed, kato: -1.1 * speed, mira: -2.4 * speed, sol: -4.2 * speed, rex: -6.8 * speed, nina: -9.5 * speed };
+  const gaps = { vex: SAVE_STATE.gapAheadS * speed, juno: -SAVE_STATE.gapBehindS * speed, kato: -1.1 * speed, mira: -2.4 * speed, sol: -4.2 * speed, rex: -6.8 * speed, nina: -9.5 * speed };
   for (const r of state.rivals) {
     r.prog = playerProg + (gaps[r.id] ?? -3 * speed);
     r.speed = speed * (r.id === 'vex' ? 1.0 : 0.98);
     r.d = r.id === 'vex' ? -3.2 : (r.id === 'juno' ? 2.2 : (Math.abs(r.prog) % 5) - 2);
+    r.state = 'DEFEND';
+  }
+}
+
+function placeFinishField(state, playerProg) {
+  // The finish: the player won, so every rival is BEHIND by their finish
+  // gap in seconds, at the rolling-past-the-line speed. (placeField's
+  // cover gaps put VEX ahead — that made the standings table read VEX P1.)
+  const speed = 96 / 3.6;
+  const gaps = { vex: 0.9, juno: 1.8, kato: 3.1, mira: 4.6, sol: 6.3, rex: 8.4, nina: 11.2 };
+  for (const r of state.rivals) {
+    r.prog = playerProg - (gaps[r.id] ?? 5) * speed;
+    r.speed = speed * 0.98;
+    r.d = (Math.abs(r.prog) % 5) - 2;
     r.state = 'DEFEND';
   }
 }
@@ -52,9 +66,10 @@ export function stageShot(kind, seed = 1) {
     state.headline = 'DRIFT! +120';
     state.headlineTimer = 99;
     placeField(state, state.prog);
-    state._ahead = { name: 'VEX', gapM: 0.4 * (SAVE_STATE.speedKmh / 3.6) };
-    state._behind = { name: 'JUNO', gapM: 0.3 * (SAVE_STATE.speedKmh / 3.6) };
+    state._ahead = { name: 'VEX', gapM: SAVE_STATE.gapAheadS * (SAVE_STATE.speedKmh / 3.6) };
+    state._behind = { name: 'JUNO', gapM: SAVE_STATE.gapBehindS * (SAVE_STATE.speedKmh / 3.6) };
     state._corner = cornerAt(sOf(state.prog));
+    state.raining = false;
     // A drift already in progress: smoke hanging behind the car.
     state.events = Array.from({ length: 10 }, () => ({ type: 'drift-smoke' }));
     return { state, view: 'race', screen: 'race' };
@@ -65,6 +80,7 @@ export function stageShot(kind, seed = 1) {
     state._corner = null;
     state._ahead = null;
     state._behind = null;
+    state.raining = false;
     return { state, view: 'cars', screen: 'cars' };
   }
   if (kind === 'finish') {
@@ -74,10 +90,13 @@ export function stageShot(kind, seed = 1) {
     state.lap = 3;
     state.position = 1;
     state.prevPosition = 1;
-    state.prog = TRACK.lengthM * 3 + 40;
+    // Just past the checkered line, foot off — the line is under the car,
+    // the confetti is over it, and the rain that was forecast has arrived.
+    state.prog = TRACK.lengthM * 3 + 6;
     state.speed = 96 / 3.6; // rolling past the line, foot off
     state.d = 0;
     state.drifting = false;
+    state.raining = true;
     state.raceTimeMs = FINISH_STATE.raceTimeMs;
     state.time = FINISH_STATE.raceTimeMs / 1000;
     state.lapTimes = [...FINISH_STATE.lapTimesMs];
@@ -93,9 +112,9 @@ export function stageShot(kind, seed = 1) {
     state.tyres = 61;
     state.headline = 'FINISH — P1';
     state.headlineTimer = 0; // the finish panel carries the headline
-    placeField(state, state.prog);
+    placeFinishField(state, state.prog);
     state._ahead = null;
-    state._behind = { name: 'VEX', gapM: 0.9 * 40 };
+    state._behind = { name: 'VEX', gapM: 0.9 * (96 / 3.6) };
     state._corner = cornerAt(sOf(state.prog));
     state.events = [];
     return { state, view: 'race', screen: 'finish' };
@@ -107,7 +126,8 @@ export function stageShot(kind, seed = 1) {
     state.lightTimer = 2.2;
     state.headline = 'LIGHTS OUT!';
     state.headlineTimer = 99;
-    state.rainInLaps = 2;
+    state.rainInLaps = 1;
+    state.raining = false;
     state._ahead = { name: 'VEX', gapM: 8 };
     state._behind = null;
     state._corner = cornerAt(0);
@@ -120,7 +140,7 @@ export function stageShot(kind, seed = 1) {
 export function shotInfo(kind) {
   if (kind === 'cover') return { name: '01-cover.jpg', title: 'Lap 2 — drifting the hairpin behind VEX' };
   if (kind === 'cars') return { name: '02-cars.jpg', title: 'Pick your car — Ember / Grip / Draft' };
-  if (kind === 'finish') return { name: '03-finish.jpg', title: 'Finish P1 — race time 4:12.860, proof 8,640' };
+  if (kind === 'finish') return { name: '03-finish.jpg', title: 'Finish P1 in the rain — championship table, proof 8,640' };
   if (kind === 'lightsout') return { name: '04-lightsout.jpg', title: 'Lights out — eight cars off the line' };
   return { name: 'shot.jpg', title: kind };
 }

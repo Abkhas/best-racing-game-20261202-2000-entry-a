@@ -1,6 +1,6 @@
 // EMBERLINE GP — every number the race runs on, in one place.
 // One consistent save state lives here and is shared by the cover, the car
-// select, the finish screen and the node sim: LAP 2/3, P2 of 8, 187 km/h,
+// select, the finish screen and the node sim: LAP 2/3, P2 of 8, 247 km/h,
 // best lap 1:23.410, 2 nitro, 78% tyres, race time 2:47.310.
 
 export const TRACK = {
@@ -24,21 +24,21 @@ export const CORNERS = [
 
 export const CARS = {
   ember: {
-    id: 'ember', name: 'EMBER', tag: 'TOP SPEED',
+    id: 'ember', name: 'EMBER', number: 7, tag: 'TOP SPEED',
     topKmh: 268, accel: 14.5, grip: 0.82, draftKmh: 12,
     color: 0xff6a1a, accent: 0xffd27a,
     blurb: 'Fastest on the straight. Loose in the hairpin — drift it or lose it.',
     bonus: 'NITRO +1 per clean drift',
   },
   grip: {
-    id: 'grip', name: 'GRIP', tag: 'CORNERING',
+    id: 'grip', name: 'GRIP', number: 3, tag: 'CORNERING',
     topKmh: 238, accel: 13.0, grip: 0.98, draftKmh: 10,
     color: 0x2e7de8, accent: 0x9fd0ff,
     blurb: 'Sticks to the hairpin at full throttle. Gives the straight away.',
     bonus: 'TYRES wear half as fast',
   },
   draft: {
-    id: 'draft', name: 'DRAFT', tag: 'SLIPSTREAM',
+    id: 'draft', name: 'DRAFT', number: 21, tag: 'SLIPSTREAM',
     topKmh: 248, accel: 16.5, grip: 0.88, draftKmh: 18,
     color: 0x19b37a, accent: 0x8ff0c0,
     blurb: 'Lives in the slipstream. Quickest off the line, hungry for VEX.',
@@ -47,24 +47,29 @@ export const CARS = {
 };
 
 export const RIVALS = [
-  { id: 'vex', name: 'VEX', color: 0xd21f3c, pace: 0.995, shape: 'wedge' },
-  { id: 'juno', name: 'JUNO', color: 0x12b5a5, pace: 0.982, shape: 'hatch' },
-  { id: 'kato', name: 'KATO', color: 0xf2c200, pace: 0.975, shape: 'longnose' },
-  { id: 'mira', name: 'MIRA', color: 0x8a5cf6, pace: 0.968, shape: 'wedge' },
-  { id: 'sol', name: 'SOL', color: 0xf2f2f2, pace: 0.960, shape: 'hatch' },
-  { id: 'rex', name: 'REX', color: 0x3a4a5a, pace: 0.952, shape: 'longnose' },
-  { id: 'nina', name: 'NINA', color: 0xff8fb0, pace: 0.945, shape: 'wedge' },
+  { id: 'vex', name: 'VEX', number: 44, color: 0xd21f3c, pace: 0.995, shape: 'wedge' },
+  { id: 'juno', name: 'JUNO', number: 23, color: 0x12b5a5, pace: 0.982, shape: 'hatch' },
+  { id: 'kato', name: 'KATO', number: 12, color: 0xf2c200, pace: 0.975, shape: 'longnose' },
+  { id: 'mira', name: 'MIRA', number: 88, color: 0x8a5cf6, pace: 0.968, shape: 'wedge' },
+  { id: 'sol', name: 'SOL', number: 31, color: 0xf2f2f2, pace: 0.960, shape: 'hatch' },
+  { id: 'rex', name: 'REX', number: 5, color: 0x3a4a5a, pace: 0.952, shape: 'longnose' },
+  { id: 'nina', name: 'NINA', number: 17, color: 0xff8fb0, pace: 0.945, shape: 'wedge' },
 ];
 
-// The race the cover freezes: lap 2 of 3, P2, VEX 0.4 s ahead, JUNO 0.3 s
-// behind, mid-drift through the hairpin. Every shot and the sim agree.
+// Championship points, F1-style: the finish screen prints the standings
+// after round 1, so the scale of the season is on screen, not in a readme.
+export const CHAMPIONSHIP_POINTS = [25, 18, 15, 12, 10, 8, 6, 4];
+
+// The race the cover freezes: lap 2 of 3, P2, VEX 0.3 s ahead, JUNO 0.2 s
+// behind, mid-drift through the hairpin at 247 km/h. Every shot and the
+// sim agree. The field is tight on purpose — a close field is the race.
 export const SAVE_STATE = {
   lap: 2, laps: 3, position: 2, field: 8,
-  speedKmh: 187, bestLapMs: 83410, nitro: 2, nitroMax: 3,
+  speedKmh: 247, bestLapMs: 83410, nitro: 2, nitroMax: 3,
   tyresPct: 78, raceTimeMs: 167310,
-  gapAheadS: 0.4, gapBehindS: 0.3,
+  gapAheadS: 0.3, gapBehindS: 0.2,
   leaderName: 'VEX', chaserName: 'JUNO',
-  rainInLaps: 2, corner: 'T1 THE HAIRPIN',
+  rainInLaps: 1, corner: 'T1 THE HAIRPIN',
 };
 
 // The finish the proof screen freezes. Lap times add up exactly:

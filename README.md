@@ -31,19 +31,25 @@ Open `game/index.html` (or run `node serve.ts` and open http://localhost:8123). 
 | T4 THE KINK | 210 km/h |
 | T5 THE LONG STRAIGHT | 242 km/h — draft VEX here, then pass |
 
-Rain is forecast in 2 laps. Tyres wear 1.2% per hard corner; below 40% grip drops to a 0.35 floor. Wall scrape costs 10% speed. False start: +5 s.
+Rain is forecast in 1 lap — it arrives on the final lap, and the finish is run in the wet. Tyres wear 1.2% per hard corner; below 40% grip drops to a 0.35 floor. Wall scrape costs 10% speed. False start: +5 s.
 
 ## The cars
 
-| Car | Top speed | Grip | Draft | Character |
-| --- | --- | --- | --- | --- |
-| EMBER | 268 km/h | 0.82 | +12 | Fastest on the straight. Loose in the hairpin. |
-| GRIP | 238 km/h | 0.98 | +10 | Sticks to the hairpin. Tyres wear half as fast. |
-| DRAFT | 248 km/h | 0.88 | +18 | Lives in the slipstream. Quickest off the line. |
+| Car | No. | Top speed | Grip | Draft | Character |
+| --- | --- | --- | --- | --- | --- |
+| EMBER | #7 | 268 km/h | 0.82 | +12 | Fastest on the straight. Loose in the hairpin. |
+| GRIP | #3 | 238 km/h | 0.98 | +10 | Sticks to the hairpin. Tyres wear half as fast. |
+| DRAFT | #21 | 248 km/h | 0.88 | +18 | Lives in the slipstream. Quickest off the line. |
+
+Every car carries its number on the rear plate, the roof and the hood, and a rear wing — told apart by silhouette, not just colour. Rivals: VEX #44, JUNO #23, KATO #12, MIRA #88, SOL #31, REX #5, NINA #17.
+
+## The championship
+
+Round 1 of 3, points 25-18-15-12-10-8-6-4. The finish screen prints the full standings after the race — P1 #7 YOU, 25 pts — so the season's scale is on screen, not just in this file.
 
 ## The cover race (one consistent save state)
 
-LAP 2/3, P2/8, 187 km/h into T1, BEST LAP 1:23.410, NITRO 2, TYRES 78%, RACE TIME 2:47.310 — VEX +0.4 s ahead, JUNO −0.3 s behind.
+LAP 2/3, P2/8, 247 km/h into T1, BEST LAP 1:23.410, NITRO 2, TYRES 78%, RACE TIME 2:47.310 — VEX +0.3 s ahead, JUNO −0.2 s behind.
 
 Finish: P1, 4:12.860 (laps 1:26.240 + 1:23.410 + 1:23.210), SCORE 8,640 = P1 5,000 + best lap 1,200 + overtakes 7 × 180 + drafts 9 × 60 + clean sectors 8 × 80. TOP SPEED 268 km/h, OVERTAKES 7, DRAFTS 9.
 

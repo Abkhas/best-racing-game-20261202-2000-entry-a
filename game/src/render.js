@@ -81,15 +81,17 @@ function paintSky() {
 
 function paintAsphalt() {
   const t = canvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#45424f';
+    // Bright grey-blue asphalt, not mud: at sheet scale a dark brown road
+    // reads as dirt. The warm sheen stays, but faint.
+    ctx.fillStyle = '#5d5a68';
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(41);
-    speckle(ctx, w, h, rng, 2600, ['#5a5668', '#38353f', '#615d70', '#2e2c36'], 3);
-    // Warm sunset sheen across the top half.
+    speckle(ctx, w, h, rng, 2600, ['#767380', '#4a4757', '#82808e', '#3a3742'], 3);
+    // Warm sunset sheen across the top half — faint now.
     const sheen = ctx.createLinearGradient(0, 0, 0, h);
-    sheen.addColorStop(0, 'rgba(255,140,60,0.20)');
-    sheen.addColorStop(0.5, 'rgba(255,140,60,0.05)');
-    sheen.addColorStop(1, 'rgba(0,0,0,0.10)');
+    sheen.addColorStop(0, 'rgba(255,140,60,0.10)');
+    sheen.addColorStop(0.5, 'rgba(255,140,60,0.03)');
+    sheen.addColorStop(1, 'rgba(0,0,0,0.06)');
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, w, h);
     // Worn tyre bands where the racing line runs.
@@ -286,9 +288,48 @@ function makeLabel(text, opts = {}) {
 
 // --- cars: three silhouettes, told apart by shape, not just colour --------
 
+// A number painted ON the car: white plate with a dark number for the rear,
+// white number with a dark outline for the roof and hood. The chase camera
+// looks at the rear of the car — that is where the number must live, not
+// floating above it on a HUD chip.
+function numberPlateTexture(number) {
+  return canvasTexture(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#f5f0e6';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#14121a';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = '#14121a';
+    ctx.font = 'bold 84px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(number), w / 2, h / 2 + 4);
+  });
+}
+
+function numberDecalTexture(number) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.font = 'bold 96px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = '#14121a';
+  ctx.strokeText(String(number), 64, 68);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(String(number), 64, 68);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function makeCarMesh({ color, accent, shape, number }) {
   const g = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.15 });
+  // A little emissive lift so a rival 25 m ahead still reads as a coloured
+  // car, not a dark rectangle, in the sunset light.
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.15, emissive: color, emissiveIntensity: 0.16 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x14121a, roughness: 0.7, metalness: 0.1 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x2a3a4a, roughness: 0.25, metalness: 0.3 });
   const accentMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.4, metalness: 0.2 });
@@ -300,12 +341,17 @@ function makeCarMesh({ color, accent, shape, number }) {
     g.add(m);
     return m;
   };
+  // Per-shape dims: rear face, glass top, glass centre, nose.
+  const dims = shape === 'wedge'
+    ? { rear: -2.2, glassTop: 0.95, glassZ: -0.3, nose: 2.2, bodyTop: 0.63 }
+    : shape === 'hatch'
+      ? { rear: -1.95, glassTop: 1.23, glassZ: -0.2, nose: 1.95, bodyTop: 0.71 }
+      : { rear: -2.25, glassTop: 0.94, glassZ: -0.9, nose: 2.65, bodyTop: 0.6 };
   if (shape === 'wedge') {
     // Low, wide, nose-down — the EMBER / VEX silhouette.
     add(new THREE.BoxGeometry(1.9, 0.42, 4.4), bodyMat, 0, 0.42, 0);
     add(new THREE.BoxGeometry(1.5, 0.34, 1.7), glassMat, 0, 0.78, -0.3);
     add(new THREE.BoxGeometry(1.9, 0.1, 0.5), accentMat, 0, 0.5, 2.05);
-    add(new THREE.BoxGeometry(1.8, 0.08, 0.7), darkMat, 0, 0.95, -2.05);
     add(new THREE.BoxGeometry(0.14, 0.3, 0.7), darkMat, -0.85, 0.8, -2.05);
     add(new THREE.BoxGeometry(0.14, 0.3, 0.7), darkMat, 0.85, 0.8, -2.05);
   } else if (shape === 'hatch') {
@@ -313,13 +359,11 @@ function makeCarMesh({ color, accent, shape, number }) {
     add(new THREE.BoxGeometry(1.85, 0.5, 3.9), bodyMat, 0, 0.46, 0);
     add(new THREE.BoxGeometry(1.6, 0.55, 2.2), glassMat, 0, 0.95, -0.2);
     add(new THREE.BoxGeometry(1.7, 0.1, 0.9), accentMat, 0, 0.55, -1.7);
-    add(new THREE.BoxGeometry(1.6, 0.08, 0.6), darkMat, 0, 1.05, -1.5);
   } else {
     // Long nose, cab far back — the DRAFT silhouette.
     add(new THREE.BoxGeometry(1.8, 0.4, 4.9), bodyMat, 0, 0.4, 0.2);
     add(new THREE.BoxGeometry(1.45, 0.36, 1.4), glassMat, 0, 0.76, -0.9);
     add(new THREE.BoxGeometry(1.8, 0.09, 0.4), accentMat, 0, 0.48, 2.6);
-    add(new THREE.BoxGeometry(1.7, 0.08, 0.6), darkMat, 0, 0.92, -2.4);
   }
   // Wheels.
   const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 14);
@@ -327,15 +371,53 @@ function makeCarMesh({ color, accent, shape, number }) {
   for (const [x, z] of [[-0.85, 1.35], [0.85, 1.35], [-0.85, -1.35], [0.85, -1.35]]) {
     add(wheelGeo, darkMat, x, 0.36, z);
   }
-  // Headlights.
+  // Headlights, on the nose of whichever shape this is.
   const lightGeo = new THREE.BoxGeometry(0.3, 0.12, 0.06);
   const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffdf80, emissiveIntensity: 0.9 });
-  add(lightGeo, lightMat, -0.6, 0.5, 2.22);
-  add(lightGeo, lightMat, 0.6, 0.5, 2.22);
-  if (number) {
-    const label = makeLabel(String(number), { font: 'bold 40px Georgia, serif', fg: '#ffffff', scale: 0.55 });
-    label.position.set(0, 1.35, 0);
-    g.add(label);
+  add(lightGeo, lightMat, -0.6, 0.5, dims.nose + 0.02);
+  add(lightGeo, lightMat, 0.6, 0.5, dims.nose + 0.02);
+  // Rear wing: two uprights + a wide plane in BODY colour, low over the
+  // rear deck. The chase camera sees the rear — the wing is the
+  // silhouette. (Gold read as a floating plank; body colour reads as car.)
+  const wingMat = bodyMat;
+  add(new THREE.BoxGeometry(0.1, 0.42, 0.1), darkMat, -0.7, dims.glassTop - 0.1, dims.rear + 0.18);
+  add(new THREE.BoxGeometry(0.1, 0.42, 0.1), darkMat, 0.7, dims.glassTop - 0.1, dims.rear + 0.18);
+  add(new THREE.BoxGeometry(1.9, 0.05, 0.55), wingMat, 0, dims.glassTop + 0.02, dims.rear + 0.18);
+  // Tail-light bar across the rear + round tail lights, red and lit.
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0xd8232a, emissive: 0xff2211, emissiveIntensity: 1.4 });
+  add(new THREE.BoxGeometry(1.7, 0.14, 0.06), tailMat, 0, 0.55, dims.rear - 0.03);
+  const tailRound = new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10);
+  tailRound.rotateX(Math.PI / 2);
+  add(tailRound, tailMat, -0.55, 0.55, dims.rear - 0.03);
+  add(tailRound, tailMat, 0.55, 0.55, dims.rear - 0.03);
+  // Centre stripes: nose + rear deck, accent colour.
+  add(new THREE.BoxGeometry(0.5, 0.02, 1.3), accentMat, 0, dims.bodyTop + 0.01, dims.nose - 0.8);
+  add(new THREE.BoxGeometry(0.5, 0.02, 0.9), accentMat, 0, dims.bodyTop + 0.01, dims.rear + 0.6);
+  if (number != null) {
+    // Number plate on the rear face — the first thing the car behind sees.
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.0, 0.5),
+      new THREE.MeshStandardMaterial({ map: numberPlateTexture(number), roughness: 0.5 }),
+    );
+    plate.position.set(0, 0.36, dims.rear - 0.06);
+    plate.rotation.y = Math.PI;
+    g.add(plate);
+    // Roof number — reads from the high chase cam and the car-select view.
+    const roof = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.25, 1.25),
+      new THREE.MeshStandardMaterial({ map: numberDecalTexture(number), transparent: true, roughness: 0.5 }),
+    );
+    roof.rotation.x = -Math.PI / 2;
+    roof.position.set(0, dims.glassTop + 0.02, dims.glassZ);
+    g.add(roof);
+    // Hood number — reads from the front 3/4 car-select view.
+    const hood = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.85, 0.85),
+      new THREE.MeshStandardMaterial({ map: numberDecalTexture(number), transparent: true, roughness: 0.5 }),
+    );
+    hood.rotation.x = -Math.PI / 2;
+    hood.position.set(0, dims.bodyTop + 0.03, dims.nose - 0.75);
+    g.add(hood);
   }
   return g;
 }
@@ -351,11 +433,13 @@ let rivalMeshes = new Map();
 let selectMeshes = [];
 let smokePool = [];
 let skidPool = [];
+let confettiPool = [];
+let roadMat = null;
+let lastSprayS = -100;
 let flameL = null;
 let flameR = null;
 let vexLabel = null;
 let draftLabel = null;
-let driftLabel = null;
 let gantryLights = [];
 let rng = mulberry32(20261202);
 let minimapData = null;
@@ -545,13 +629,11 @@ export function initRenderer(canvas) {
   sea.position.set(0, -0.4, 720);
   scene.add(sea);
 
-  // The road itself + kerbs.
+  // The road itself + kerbs. roadMat is kept: rain makes it glossy.
   const asphalt = paintAsphalt();
   asphalt.repeat.set(1, 1);
-  const road = new THREE.Mesh(
-    roadRibbonGeometry(),
-    new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.85 }),
-  );
+  roadMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.85 });
+  const road = new THREE.Mesh(roadRibbonGeometry(), roadMat);
   road.receiveShadow = true;
   scene.add(road);
   const kerbTex = paintKerb();
@@ -680,13 +762,13 @@ export function initRenderer(canvas) {
   playerMesh = makeCarMesh({ color: 0xff6a1a, accent: 0xffd27a, shape: 'wedge', number: 7 });
   scene.add(playerMesh);
   for (const r of RIVALS) {
-    const m = makeCarMesh({ color: r.color, accent: 0xffffff, shape: r.shape, number: null });
+    const m = makeCarMesh({ color: r.color, accent: 0xffffff, shape: r.shape, number: r.number });
     scene.add(m);
     rivalMeshes.set(r.id, m);
   }
   // The three select-screen cars.
   selectMeshes = Object.values(CARS).map((c) => {
-    const m = makeCarMesh({ color: c.color, accent: c.accent, shape: c.id === 'ember' ? 'wedge' : c.id === 'grip' ? 'hatch' : 'longnose', number: null });
+    const m = makeCarMesh({ color: c.color, accent: c.accent, shape: c.id === 'ember' ? 'wedge' : c.id === 'grip' ? 'hatch' : 'longnose', number: c.number });
     m.visible = false;
     scene.add(m);
     return m;
@@ -698,9 +780,8 @@ export function initRenderer(canvas) {
   draftLabel = makeLabel('+12 DRAFT', { fg: '#8ff0c0', border: '#19b37a', scale: 0.8 });
   draftLabel.visible = false;
   scene.add(draftLabel);
-  driftLabel = makeLabel('DRIFT! +120', { fg: '#ffd23a', border: '#ff6a1a', scale: 1.1 });
-  driftLabel.visible = false;
-  scene.add(driftLabel);
+  // No 3D drift label: the HUD headline already says "DRIFT! +120" big,
+  // and a second copy floating over the car was the cover's duplication.
 
   // Smoke + skid pools.
   smokeTex = paintSmoke();
@@ -717,6 +798,17 @@ export function initRenderer(canvas) {
     m.visible = false;
     scene.add(m);
     skidPool.push({ mesh: m, life: 0 });
+  }
+
+  // Confetti: coloured paper squares over the finish line. Sprites, so
+  // they face the camera; each has its own material so it can spin alone.
+  const confettiColors = [0xffd23a, 0xd8232a, 0xf5f0e6, 0x19b37a, 0x2e7de8, 0xff8fb0];
+  for (let i = 0; i < 140; i++) {
+    const mat = new THREE.SpriteMaterial({ color: confettiColors[i % confettiColors.length], transparent: true, opacity: 0, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.visible = false;
+    scene.add(sp);
+    confettiPool.push({ sprite: sp, life: 0, max: 1, vy: 0, sway: 0, phase: 0 });
   }
 
   // Nitro flames.
@@ -798,6 +890,45 @@ function updateSkids(dt) {
   }
 }
 
+function burstConfetti() {
+  // Paper over the finish line and the road just past it, 6–16 m up —
+  // frozen mid-air in the staged shot, falling live.
+  for (const c of confettiPool) {
+    c.life = c.max = 3 + rng() * 2;
+    c.vy = 1.2 + rng() * 1.6;
+    c.sway = 0.5 + rng() * 1.2;
+    c.phase = rng() * Math.PI * 2;
+    const s = (rng() - 0.5) * 30;
+    const p = poseAt((s + TRACK.lengthM) % TRACK.lengthM);
+    // Biased to the sides of the road: confetti over the centre lands on
+    // the finish panel's text. The line is still covered — from the edges.
+    const d = (rng() < 0.5 ? -1 : 1) * (4 + rng() * 10);
+    c.sprite.position.set(p.x + p.nx * d, 6 + rng() * 10, p.z + p.nz * d);
+    const sc = 0.35 + rng() * 0.4;
+    c.sprite.scale.set(sc, sc, 1);
+    c.sprite.material.opacity = 1;
+    c.sprite.material.rotation = rng() * Math.PI;
+    c.sprite.visible = true;
+  }
+}
+
+function updateConfetti(dt) {
+  for (const c of confettiPool) {
+    if (c.life <= 0) continue;
+    c.life -= dt;
+    if (c.life <= 0) {
+      c.sprite.visible = false;
+      c.sprite.material.opacity = 0;
+      continue;
+    }
+    c.phase += dt * 3;
+    c.sprite.position.y = Math.max(0.1, c.sprite.position.y - c.vy * dt);
+    c.sprite.position.x += Math.sin(c.phase) * c.sway * dt;
+    c.sprite.material.rotation += dt * 2;
+    c.sprite.material.opacity = Math.min(1, c.life / 1.5);
+  }
+}
+
 // --- HUD ---------------------------------------------------------------------
 
 function el(id) {
@@ -805,7 +936,6 @@ function el(id) {
 }
 
 export function updateHud(state) {
-  const speedKmh = Math.round((state.speed || 0) * 3.6);
   const set = (id, text) => {
     const n = el(id);
     if (n) n.textContent = text;
@@ -820,7 +950,7 @@ export function updateHud(state) {
   const behindName = behind ? (behind.rival ? behind.rival.name : behind.name) : '';
   set('hud-gap', ahead ? `${aheadName} +${(ahead.gapM / Math.max(1, state.speed || 20)).toFixed(1)}s` : '');
   set('hud-chaser', behind ? `${behindName} −${(behind.gapM / Math.max(1, state.speed || 20)).toFixed(1)}s` : '');
-  set('hud-speed', String(speedKmh));
+  drawSpeedo(state);
   set('hud-nitro', `NITRO ${state.nitro}`);
   set('hud-tyres', `TYRES ${Math.round(state.tyres)}%`);
   const nitroBar = el('hud-nitro-bar');
@@ -830,7 +960,7 @@ export function updateHud(state) {
     tyreBar.style.width = `${state.tyres}%`;
     tyreBar.style.background = state.tyres < MECHANICS.tyreGripLowPct ? '#d8232a' : '#ffb347';
   }
-  set('hud-rain', `RAIN IN ${state.rainInLaps ?? 2} LAPS`);
+  set('hud-rain', state.raining ? 'RAIN — WET TRACK' : `RAIN IN ${state.rainInLaps ?? 2} LAP${(state.rainInLaps ?? 2) === 1 ? '' : 'S'}`);
   const corner = state._corner;
   set('hud-corner', corner ? corner.name : '');
   const msg = el('hud-message');
@@ -852,6 +982,7 @@ export function updateHud(state) {
       ? `VEX · ${vexState.state === 'PIT' ? 'PITS LAP 3 — YOUR WINDOW' : vexState.state === 'BLOCK' ? 'BLOCKS — DON’T DRAFT' : 'DEFENDS THE INSIDE'}`
       : '';
   }
+  drawRain(state);
   drawMinimap(state);
 }
 
@@ -861,6 +992,120 @@ function fmtRaceTime(ms) {
   const s = Math.floor((total % 60000) / 1000);
   const milli = total % 1000;
   return `${m}:${String(s).padStart(2, '0')}.${String(milli).padStart(3, '0')}`;
+}
+
+// A dial gauge, not a plain number: at sheet scale a needle reads
+// instantly, and the red zone says how fast this car really goes.
+function drawSpeedo(state) {
+  const cv = el('hud-dial');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const w = cv.width;
+  const h = cv.height;
+  ctx.clearRect(0, 0, w, h);
+  const cx = w / 2;
+  const cy = 130;
+  const R = 72;
+  const maxKmh = 300;
+  const speedKmh = Math.round((state.speed || 0) * 3.6);
+  // 0 km/h at the left, 300 at the right, through the top.
+  const angleFor = (v) => Math.PI * (1 - v / maxKmh);
+  const pt = (v, r) => [cx + r * Math.cos(angleFor(v)), cy - r * Math.sin(angleFor(v))];
+  // Dial face: half-disc.
+  ctx.fillStyle = 'rgba(20,12,30,0.72)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, R + 12, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#ffb347';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // Red zone, 260–300.
+  ctx.strokeStyle = '#d8232a';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R - 2, -angleFor(300), -angleFor(260), true);
+  ctx.stroke();
+  // Ticks + labels.
+  ctx.fillStyle = '#f5f0e6';
+  ctx.strokeStyle = '#f5f0e6';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let v = 0; v <= maxKmh; v += 20) {
+    const major = v % 60 === 0;
+    const [x1, y1] = pt(v, R - 2);
+    const [x2, y2] = pt(v, R - (major ? 16 : 9));
+    ctx.lineWidth = major ? 3 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    if (major) {
+      const [lx, ly] = pt(v, R - 28);
+      ctx.font = 'bold 13px Georgia, serif';
+      ctx.fillText(String(v), lx, ly);
+    }
+  }
+  // Needle.
+  const [nx, ny] = pt(Math.min(speedKmh, maxKmh), R - 16);
+  ctx.strokeStyle = '#ffd23a';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(nx, ny);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd23a';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+  ctx.fill();
+  // Digital readout under the dial face.
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 30px Georgia, serif';
+  ctx.fillText(`${speedKmh}`, cx - 18, h - 10);
+  ctx.fillStyle = '#ffb347';
+  ctx.font = 'bold 14px Georgia, serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('KM/H', cx + 22, h - 10);
+}
+
+// Rain, as a 2D overlay over the 3D scene: diagonal streaks + splash
+// rings. Seeded so the frozen shot is stable; live frames phase downward.
+function drawRain(state) {
+  const cv = el('rain-overlay');
+  if (!cv) return;
+  if (cv.width !== window.innerWidth || cv.height !== window.innerHeight) {
+    cv.width = window.innerWidth;
+    cv.height = window.innerHeight;
+  }
+  const ctx = cv.getContext('2d');
+  const w = cv.width;
+  const h = cv.height;
+  ctx.clearRect(0, 0, w, h);
+  if (!state.raining) return;
+  const phase = (Date.now() / 40) % 40;
+  const rr = mulberry32(4242);
+  ctx.strokeStyle = 'rgba(180,200,255,0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = 0; i < 150; i++) {
+    const x = rr() * (w + 100);
+    const y0 = ((rr() * (h + 100) + phase) % (h + 100)) - 50;
+    const len = 14 + rr() * 18;
+    ctx.moveTo(x, y0);
+    ctx.lineTo(x - len * 0.25, y0 + len);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(200,215,255,0.35)';
+  for (let i = 0; i < 24; i++) {
+    const x = rr() * w;
+    const y = h * 0.75 + rr() * h * 0.25;
+    const r = 3 + rr() * 7;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * 0.35, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 }
 
 function drawMinimap(state) {
@@ -983,6 +1228,10 @@ function updateCars(state, dt) {
   // The three candidates parked in a line along the straight. The camera
   // sits south of the road looking north, so the line runs across the
   // frame — all three the same distance away, none behind another.
+  // Spots sit on distinct track samples (~11 m apart on the straight —
+  // the sampler is per-segment, so closer spots snap onto one sample and
+  // overlap). Camera 17 m out: the cars fill the lower third without
+  // sliding up behind the cards (lookAt stays above them, as in v1).
   const spots = [188, 200, 212];
   const ids = ['ember', 'grip', 'draft'];
   const p = poseAt(200);
@@ -990,12 +1239,13 @@ function updateCars(state, dt) {
   ids.forEach((id, i) => {
     const m = selectMeshes[i];
     placeCar(m, spots[i], 0, 0);
-    // Nose slightly toward the camera for a 3/4 view.
-    m.rotation.y = heading + 0.3;
+    // Nose well toward the camera for a 3/4 view: hood numbers and rear
+    // plates both read from this angle.
+    m.rotation.y = heading + 0.5;
   });
-  // Camera on the sea side of the straight, aimed above the cars so they
-  // sit in the lower third, clear of the cards.
-  camera.position.set(p.x + p.nx * 20, 4.2, p.z + p.nz * 20);
+  // Camera on the sea side of the straight, close enough that the cars
+  // fill the lower third — far enough that all three fit across the frame.
+  camera.position.set(p.x + p.nx * 19, 3.8, p.z + p.nz * 19);
   camera.lookAt(p.x, 5.2, p.z);
   camera.fov = 55;
   camera.updateProjectionMatrix();
@@ -1021,7 +1271,6 @@ export function renderFrame(state, dt, view = 'race') {
     for (const m of rivalMeshes.values()) m.visible = false;
     vexLabel.visible = false;
     draftLabel.visible = false;
-    driftLabel.visible = false;
     updateCars(state, dt);
   } else {
     for (const m of selectMeshes) m.visible = false;
@@ -1036,9 +1285,10 @@ export function renderFrame(state, dt, view = 'race') {
       updateCameraRace(state, dt);
     }
     // VEX gap label, floating over the leader — hidden on the finish
-    // screen, where the proof panel carries the result.
+    // screen, where the proof panel carries the result, and on the
+    // lights-out grid, where the nearest car ahead is NINA, not VEX.
     const vex = (state.rivals ?? []).find((r) => r.id === 'vex');
-    if (vex && vexLabel && state.screen !== 'finish') {
+    if (vex && vexLabel && state.screen !== 'finish' && view !== 'lightsout') {
       const c = carPose(vex.prog, vex.d);
       const gapS = Math.max(0, (vex.prog - state.prog) / Math.max(1, state.speed || 20));
       vexLabel.visible = true;
@@ -1061,24 +1311,6 @@ export function renderFrame(state, dt, view = 'race') {
       if (state.drafting) {
         const c = carPose(state.prog, state.d);
         draftLabel.position.set(c.x, 3.0, c.z);
-      }
-    }
-    // Drift points, where the drift happens — off to the side of the car,
-    // never on top of it (the HUD headline already says it big).
-    if (driftLabel) {
-      driftLabel.visible = !!state.drifting && state.driftPts > 40 && state.screen !== 'finish';
-      if (driftLabel.visible) {
-        const c = carPose(state.prog, state.d);
-        const p = poseAt(sOf(state.prog));
-        driftLabel.position.set(c.x + p.nx * 5, 2.6, c.z + p.nz * 5);
-        const text = `DRIFT! +${Math.floor(state.driftPts)}`;
-        if (driftLabel.userData.text !== text) {
-          driftLabel.userData.text = text;
-          const next = makeLabel(text, { fg: '#ffd23a', border: '#ff6a1a', scale: 0.7 });
-          driftLabel.material.map = next.material.map;
-          driftLabel.material.needsUpdate = true;
-          driftLabel.scale.copy(next.scale);
-        }
       }
     }
     // Skid marks while drifting.
@@ -1114,6 +1346,18 @@ export function renderFrame(state, dt, view = 'race') {
     }
   }
 
+  // Wet final lap: glossy road, spray off the wheels, confetti over the line.
+  if (roadMat) roadMat.roughness = state.raining ? 0.35 : 0.85;
+  if (state.raining && view === 'race' && state.speed > 15 && Math.abs(state.prog - lastSprayS) > 2) {
+    lastSprayS = state.prog;
+    const c = carPose(state.prog, state.d);
+    const h = c.heading + state.driftAngle;
+    spawnSmoke(c.x - Math.sin(h) * 2.2 + (rng() - 0.5), 0.3, c.z - Math.cos(h) * 2.2 + (rng() - 0.5), 0.6);
+  }
+  if (state.screen === 'finish') {
+    if (!confettiPool.some((c) => c.life > 0)) burstConfetti();
+    updateConfetti(dt);
+  }
   updateSmoke(dt);
   updateSkids(dt);
   renderer.render(scene, camera);
