@@ -35,7 +35,7 @@
   #hud-sectors .ghost { font-weight: bold; margin-left: 10px; }
   #hud-sectors .ghost.good { color: #8ff0c0; }
   #hud-sectors .ghost.bad { color: #ff8fa0; }
-  #hud-chain { font-size: 22px; font-weight: bold; margin-top: 5px; letter-spacing: 1px; }
+  #hud-chain { font-size: 19px; font-weight: bold; margin-top: 5px; letter-spacing: 1px; }
   #hud-chain-bar-wrap { width: 280px; height: 9px; border: 2px solid var(--gold); border-radius: 5px; background: rgba(0,0,0,0.5); overflow: hidden; margin: 3px auto 0; }
   #hud-chain-bar { height: 100%; background: var(--teal); }
   #hud-left { top: 12px; left: 14px; }
@@ -59,7 +59,7 @@
   .bar > div { height: 100%; background: var(--gold); }
   #hud-decisions { bottom: 14px; left: 14px; text-align: left; font-size: 17px; line-height: 1.4; white-space: nowrap; }
   #hud-decisions b { color: var(--gold); }
-  #hud-headline { top: 24%; left: 50%; transform: translate(-50%, -50%); font-size: 84px; font-weight: bold; color: #ffd23a; letter-spacing: 2px; white-space: nowrap; transition: opacity 0.2s; }
+  #hud-headline { top: 29%; left: 50%; transform: translate(-50%, -50%); font-size: 62px; font-weight: bold; color: #ffd23a; letter-spacing: 2px; white-space: nowrap; transition: opacity 0.2s; }
   #hud-message { top: 34%; left: 50%; transform: translateX(-50%); font-size: 24px; font-weight: bold; color: #ff6a5a; white-space: nowrap; transition: opacity 0.2s; }
   #hud-speedlines { position: fixed; inset: 0; pointer-events: none; opacity: 0;
     background: repeating-linear-gradient(90deg, transparent 0 90px, rgba(255,255,255,0.10) 90px 92px, transparent 92px 190px); }
@@ -80,29 +80,29 @@
   #screen-cars .press { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); margin-top: 0; }
   #screen-cars p.sub { font-size: 16px; margin: 0 0 8px; color: #ffd98a; }
   #event-row, #perk-row { display: flex; gap: 12px; justify-content: center; }
-  .event-chip { width: 200px; padding: 7px 10px 8px; background: rgba(14,30,40,0.85); border: 3px solid #4a6a7a; border-radius: 12px; cursor: pointer; text-align: left; }
+  .event-chip { width: 200px; box-sizing: border-box; padding: 7px 10px 8px; background: rgba(14,30,40,0.85); border: 3px solid #4a6a7a; border-radius: 12px; cursor: pointer; text-align: left; }
   .event-chip.selected { border-color: var(--gold); box-shadow: 0 0 18px rgba(255,210,58,0.5); }
   .event-chip canvas { display: block; width: 180px; height: 56px; border-radius: 6px; background: rgba(8,16,22,0.9); }
   .event-chip h4 { margin: 5px 0 1px; font-size: 14px; letter-spacing: 1px; }
   .event-chip .detail { font-size: 12px; color: #ffd98a; letter-spacing: 0.5px; }
   .event-chip .corner { font-size: 12px; color: #cbb8a0; }
-  .perk-chip { width: 300px; padding: 7px 14px; background: rgba(14,30,40,0.85); border: 3px solid #4a6a7a; border-radius: 12px; cursor: pointer; text-align: left; }
+  .perk-chip { width: 300px; box-sizing: border-box; padding: 7px 14px; background: rgba(14,30,40,0.85); border: 3px solid #4a6a7a; border-radius: 12px; cursor: pointer; text-align: left; }
   .perk-chip.selected { border-color: var(--gold); box-shadow: 0 0 18px rgba(255,210,58,0.5); }
   .perk-chip h4 { margin: 0; font-size: 15px; letter-spacing: 1px; }
   .perk-chip .effect { font-size: 13px; color: #8ff0c0; margin-top: 1px; }
   .car-row { display: flex; gap: 12px; }
-  .car-card { width: 186px; padding: 10px 12px; background: rgba(14,30,40,0.85); border: 3px solid #4a6a7a; border-radius: 14px; cursor: pointer; text-align: left; }
+  .car-card { width: 178px; box-sizing: border-box; padding: 10px 12px; background: rgba(14,30,40,0.85); border: 3px solid #4a6a7a; border-radius: 14px; cursor: pointer; text-align: left; }
   .car-card.selected { border-color: var(--gold); box-shadow: 0 0 24px rgba(255,210,58,0.55); }
   .car-card.locked { opacity: 0.62; border-style: dashed; }
-  .car-card h3 { margin: 0; font-size: 22px; letter-spacing: 1px; }
+  .car-card h3 { margin: 0; font-size: 19px; letter-spacing: 0.5px; }
   .car-card .tag { font-size: 12px; letter-spacing: 2px; color: var(--gold); margin: 2px 0 6px; }
-  .car-card .blurb { font-size: 13px; line-height: 1.4; min-height: 54px; }
-  .car-card .stats { font-size: 13px; line-height: 1.5; margin-top: 4px; }
+  .car-card .blurb { font-size: 12px; line-height: 1.35; min-height: 36px; }
+  .car-card .stats { font-size: 12px; line-height: 1.4; margin-top: 4px; }
   .car-card .bonus { font-size: 13px; color: #8ff0c0; margin-top: 6px; }
   .car-card .price { font-size: 14px; color: var(--gold); margin-top: 6px; font-weight: bold; }
   .car-card .key { margin-top: 8px; font-size: 13px; color: #ffd98a; }
   #garage-row { display: flex; gap: 10px; justify-content: center; }
-  .part-chip { width: 210px; padding: 6px 10px; background: rgba(14,30,40,0.85); border: 2px solid #4a6a7a; border-radius: 10px; text-align: left; }
+  .part-chip { width: 210px; box-sizing: border-box; padding: 6px 10px; background: rgba(14,30,40,0.85); border: 2px solid #4a6a7a; border-radius: 10px; text-align: left; }
   .part-chip h4 { margin: 0; font-size: 14px; letter-spacing: 1px; color: var(--gold); }
   .part-chip .effect { font-size: 12px; color: #8ff0c0; }
   .part-chip .price { font-size: 12px; color: #ffd98a; }

@@ -1,4 +1,4 @@
-// EMBERLINE GP — the hand-in program (Node 22, standard library only).
+// TIDEWATER GP — the hand-in program (Node 22, standard library only).
 // It copies this folder's game/ and screenshots/ beside it into the output
 // directory and writes output/dossier.json, the summary the judge reads,
 // using the vendored make.fun library. Run it locally with

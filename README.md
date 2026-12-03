@@ -2,57 +2,74 @@
 [![rank](https://make.fun/badge/best-racing-game-20261202-2000/Abkhas/best-racing-game-20261202-2000-entry-a/rank.svg)](https://make.fun/competitions/best-racing-game-20261202-2000)
 [![reward](https://make.fun/badge/best-racing-game-20261202-2000/Abkhas/best-racing-game-20261202-2000-entry-a/reward.svg)](https://make.fun/competitions/best-racing-game-20261202-2000)
 
-# EMBERLINE GP — Sunset Coast
+# TIDEWATER GP — Harbour Loop
 
-A 3D chase-cam racing game for the make.fun "Make the best racing game" bounty. Three laps of a 4.2 km sunset coastal circuit against seven rivals, led by VEX — who defends the inside, blocks on the straight, and pits on lap 3.
+A 3D chase-cam racing game for the make.fun "Make the best racing game" bounty. Three laps of a 4.6 km storm-dusk harbour circuit against eleven rivals, led by ORCA — who defends the inside, blocks on the straight, and pits on lap 3.
 
-**The rule, in one line:** DRAFT THE LEADER — THE CLOSER, THE FASTER. DRIFT THE HAIRPIN. DON'T TOUCH THE WALL.
+**The rule, in one line:** DRAFT TO BUILD THE CHAIN — BANK IT BEFORE THE GATE — DON'T TOUCH THE WALL.
 
 ## Play
 
-Open `game/index.html` (or run `node serve.ts` and open http://localhost:8123). Pick a car, wait for the lights, race 3 laps.
+Open `game/index.html` (or run `node serve.ts` and open http://localhost:8123). Pick an event, a car, a perk — wait for the lights, race 3 laps.
 
 | Key | Action |
 | --- | --- |
 | ↑ / ↓ | Throttle / brake |
-| ← / → | Steer (hold ← + ↓ in a hard corner to drift) |
-| D | Draft — sit within 25 m of the car ahead for +12 km/h |
-| N | Nitro — +30 km/h for 3 s (2 to start, +1 per clean drift) |
-| T | Push — hard corners wear tyres 1.2% (grip falls below 40%) |
+| ← / → | Steer (hold ← in a hard corner to drift) |
+| D | Draft — sit within 25 m of the car ahead: +14 km/h, chain +0.5/s |
+| B | Bank — turn the chain into credits (150 CR per point, +1 nitro at ×4.0+) |
+| N | Nitro — +30 km/h for 3 s (2 to start, +1 per banked chain) |
 | X | Pit — 8 s, fresh tyres |
-| R | Race again · P pause |
+| 1–6 | Pick a car · 4–6 pick a perk · R race again · P pause |
 
-## The circuit — SUNSET COAST, 4.2 km, 3 laps
+## The skill loop — DRAFT → CHAIN → BANK → SURGE
+
+Drafting builds a chain (×0.0–8.0, +0.5/s drafting, +0.25/s clean drifting). Banking turns it into credits and nitro. An unbanked chain is lost on a wall scrape or a spin. The loop is printed as arithmetic on the cover: **CHAIN ×6.5 — DRAFT ORCA — [B] BANK +975 CR**.
+
+## The circuit — HARBOUR LOOP, 4.6 km, 3 laps
 
 | Corner | Speed |
 | --- | --- |
-| T1 THE HAIRPIN | 68 km/h — drift it or lose it |
-| T2–T3 S-CURVES | 150 km/h |
-| T4 THE KINK | 210 km/h |
-| T5 THE LONG STRAIGHT | 242 km/h — draft VEX here, then pass |
+| T1 CRANE GATE | 68 km/h — drift it or lose it |
+| T2–T3 CONTAINER SNAKES | 150 km/h |
+| T4 VIADUCT KINK | 210 km/h |
+| T5 LIGHTHOUSE STRAIGHT | 312 km/h |
 
-Rain is forecast in 1 lap — it arrives on the final lap, and the finish is run in the wet. Tyres wear 1.2% per hard corner; below 40% grip drops to a 0.35 floor. Wall scrape costs 10% speed. False start: +5 s.
+Three districts: Harbour Quay (container cranes, stacks), Old Town (night market, tram), Sea Viaduct (lighthouse point). Rain on lap 3.
 
-## The cars
+## The garage — 6 cars · 12,480 CR in the bank
 
-| Car | No. | Top speed | Grip | Draft | Character |
-| --- | --- | --- | --- | --- | --- |
-| EMBER | #7 | 268 km/h | 0.82 | +12 | Fastest on the straight. Loose in the hairpin. |
-| GRIP | #3 | 238 km/h | 0.98 | +10 | Sticks to the hairpin. Tyres wear half as fast. |
-| DRAFT | #21 | 248 km/h | 0.88 | +18 | Lives in the slipstream. Quickest off the line. |
+| Car | # | Character | Top |
+| --- | --- | --- | --- |
+| GALE | 11 | Top speed — fastest down the Lighthouse Straight | 312 km/h |
+| REEF | 4 | Cornering — sticks to the Snakes at full throttle | 272 km/h |
+| CURRENT | 27 | Slipstream — lives in the draft, hungry for ORCA | 288 km/h |
+| BUOY | 9 | Heavy — wall scrapes cost half speed (8,500 CR) | 258 km/h |
+| FERRY | 2 | Balanced — chain never decays off-draft (12,000 CR) | 278 km/h |
+| STORM | 77 | Prototype — surge lasts 5 s, not 3 (25,000 CR) | 318 km/h |
 
-Every car carries its number on the rear plate, the roof and the hood, and a rear wing — told apart by silhouette, not just colour. Rivals: VEX #44, JUNO #23, KATO #12, MIRA #88, SOL #31, REX #5, NINA #17.
+5 garage parts (ENGINE · TURBO · AERO · TYRES · NITRO TANK), 9 contracts, 14 medals. Active contract: WIN HARBOUR LOOP +4,000 CR.
 
-## The championship
+## The field — 12 cars
 
-Round 1 of 3, points 25-18-15-12-10-8-6-4. The finish screen prints the full standings after the race — P1 #7 YOU, 25 pts — so the season's scale is on screen, not just in this file.
+ORCA #8 leads (pace 0.995), hunted by MONSOON #19, JOLT #31, PETRA #34, SABLE #52, WREN #63, TERN #71, DUSK #88, FLARE #90, PIKE #17, COVE #24.
 
-## The cover race (one consistent save state)
+## The finish — one save state
 
-LAP 2/3, P2/8, 247 km/h into T1, BEST LAP 1:23.410, NITRO 2, TYRES 78%, RACE TIME 2:47.310 — VEX +0.3 s ahead, JUNO −0.2 s behind.
+P1 · 4:13.500 · best lap 1:23.500 · top 312 km/h · 11 overtakes · 14 drafts · chain banked ×8.0 · **winnings 17,220 CR · balance 29,700 CR** · feat CHAIN MASTER ×8 unlocked. The same state is on every screenshot: cover (lap 2/3, P3, 296 km/h, CHAIN ×6.5, ghost −0.350), cars, finish, lights-out.
 
-Finish: P1, 4:12.860 (laps 1:26.240 + 1:23.410 + 1:23.210), SCORE 8,640 = P1 5,000 + best lap 1,200 + overtakes 7 × 180 + drafts 9 × 60 + clean sectors 8 × 80. TOP SPEED 268 km/h, OVERTAKES 7, DRAFTS 9.
+## Files
 
-## Verify
+| File | Job |
+| --- | --- |
+| `game/src/config.js` | All numbers: track, cars, rivals, economy, staged states |
+| `game/src/track.js` | Circuit geometry + pace table (best-lap floor 79.51 s) |
+| `game/src/world.js` | Race simulation: physics, draft/chain/bank, pits, weather |
+| `game/src/render.js` | Three.js scene: harbour, cranes, lighthouse, cars, HUD labels |
+| `game/src/input.js` | Keyboard + pointer input |
+| `game/src/shots.js` | Staged screenshot states (one save state, four shots) |
+| `game/index.html` | Screens + HUD + styles |
+| `game/src/main.js` | Game loop + screen flow |
+| `sim.mjs` | Headless playtest: full races + every staged number checked |
 
-`node sim.mjs` — headless sim proving the physics, the lap ledger and the score ledger (all checks pass). `node --check` on every source file. Screenshots are live-canvas renders from the game itself (`shots.json`).
+`node sim.mjs` — ALL CHECKS PASSED. `node main.ts` writes the dossier (`output/tidewater-gp.md`).

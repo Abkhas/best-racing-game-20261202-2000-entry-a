@@ -89,7 +89,7 @@ function paintAsphalt() {
   const t = canvasTexture(256, 256, (ctx, w, h) => {
     // Wet asphalt, dark steel grey: rain-darkened, sodium light pooling
     // in the wheel tracks. At sheet scale a pale road reads as dry sand.
-    ctx.fillStyle = '#3a3a44';
+    ctx.fillStyle = '#484852';
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(41);
     speckle(ctx, w, h, rng, 2600, ['#4a4a56', '#2c2c36', '#55555f', '#24242c'], 3);
@@ -143,15 +143,15 @@ function paintQuay() {
     // Poured concrete quay: grey slabs, expansion joints, oil stains,
     // puddle glints. The infield of a working harbour, not a beach.
     const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#5a5e66');
-    g.addColorStop(0.5, '#4e525a');
-    g.addColorStop(1, '#43464e');
+    g.addColorStop(0, '#6a6e78');
+    g.addColorStop(0.5, '#60646c');
+    g.addColorStop(1, '#54575e');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(123);
     speckle(ctx, w, h, rng, 3200, ['#6a6e78', '#3c3f46', '#2e3138', '#767a84'], 3);
     // Expansion joints, a grid of dark lines.
-    ctx.strokeStyle = 'rgba(20,22,26,0.55)';
+    ctx.strokeStyle = 'rgba(20,22,26,0.28)';
     ctx.lineWidth = 3;
     for (let i = 0; i <= 4; i++) {
       ctx.beginPath();
@@ -708,7 +708,7 @@ export function initRenderer(canvas) {
   scene.add(sky);
 
   // Low amber storm sun + cool ambient.
-  const sun = new THREE.DirectionalLight(0xff9a4a, 2.0);
+  const sun = new THREE.DirectionalLight(0xffc98a, 2.4);
   sun.position.set(-900, 260, 700);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -718,8 +718,8 @@ export function initRenderer(canvas) {
   sun.shadow.camera.bottom = -160;
   sun.shadow.camera.far = 2600;
   scene.add(sun);
-  scene.add(new THREE.AmbientLight(0x5a6a7a, 0.85));
-  const hemi = new THREE.HemisphereLight(0x6a8a9a, 0x2a2a33, 0.9);
+  scene.add(new THREE.AmbientLight(0x5a6a7a, 1.15));
+  const hemi = new THREE.HemisphereLight(0x6a8a9a, 0x2a2a33, 1.1);
   scene.add(hemi);
   const fill = new THREE.DirectionalLight(0x7a86c8, 0.5);
   fill.position.set(600, 400, -800);
@@ -926,7 +926,7 @@ export function initRenderer(canvas) {
   // Container cranes along the quay, south of the straight by the water,
   // and container stacks in the infield — the harbour's furniture.
   const craneRng = mulberry32(555);
-  for (const s of [420, 900, 1380, 2400, 3100, 3900]) {
+  for (const s of [420, 900, 1380, 2400, 3100, 3900, 4150, 4300, 4450]) {
     const crane = makeCrane(craneRng);
     placeOnTrack(crane, s, 30 + craneRng() * 8, 0);
     scene.add(crane);
@@ -943,7 +943,7 @@ export function initRenderer(canvas) {
   // The lighthouse on the point, south-east of the straight — and the
   // city skyline to the north, towers against the storm sky.
   const lighthouse = makeLighthouse();
-  lighthouse.position.set(1050, 0, 620);
+  lighthouse.position.set(900, 0, 480);
   scene.add(lighthouse);
   const skyMat = new THREE.MeshStandardMaterial({ color: 0x2a3644, roughness: 0.9 });
   const skyRng = mulberry32(88);
@@ -987,7 +987,7 @@ export function initRenderer(canvas) {
   // Labels that live in the world.
   orcaLabel = makeLabel('ORCA · P1 · +0.4s', { fg: '#ff8fa0', border: '#d21f3c' });
   scene.add(orcaLabel);
-  draftLabel = makeLabel('+14 DRAFT', { fg: '#8ff0c0', border: '#19b37a', scale: 0.8 });
+  draftLabel = makeLabel('+14 DRAFT', { fg: '#8ff0c0', border: '#19b37a', scale: 0.55 });
   draftLabel.visible = false;
   scene.add(draftLabel);
   // No 3D drift label: the HUD headline already says "DRIFT! +120" big,
@@ -1553,16 +1553,18 @@ function updateCameraRace(state, dt) {
 
 function updateCars(state, dt) {
   for (const m of selectMeshes) m.visible = false;
-  // The six garage cars parked in a line along the straight. The camera
-  // sits south of the road looking north, so the line runs across the
-  // frame — all six the same distance away, none behind another.
-  // Spots sit on distinct track samples (~7 m apart on the straight —
+  // The three pickable cars parked in a line along the straight (the
+  // three locked cars live on their cards only — six across the frame
+  // needs the camera so far back the cars read as toys). The camera sits
+  // south of the road looking north, so the line runs across the frame —
+  // all three the same distance away, none behind another.
+  // Spots sit on distinct track samples (~11 m apart on the straight —
   // the sampler is per-segment, so closer spots snap onto one sample and
-  // overlap). Camera 20 m out: the cars fill the lower third without
+  // overlap). Camera 19 m out: the cars fill the lower third without
   // sliding up behind the cards (lookAt stays above them, as in v1).
-  const spots = [170, 184, 198, 212, 226, 240];
-  const ids = ['gale', 'reef', 'current', 'buoy', 'ferry', 'storm'];
-  const p = poseAt(205);
+  const spots = [194, 200, 206];
+  const ids = ['gale', 'reef', 'current'];
+  const p = poseAt(200);
   const heading = Math.atan2(p.tx, p.tz);
   ids.forEach((id, i) => {
     const m = selectMeshes[i];
@@ -1575,8 +1577,8 @@ function updateCars(state, dt) {
   // fill the band below the cards — far enough that all six fit across
   // the frame, none clipped at the edges. The lookAt sits above the cars,
   // so they drop below the perk row instead of hiding behind it.
-  camera.position.set(p.x + p.nx * 22, 4.6, p.z + p.nz * 22);
-  camera.lookAt(p.x, 6.4, p.z);
+  camera.position.set(p.x + p.nx * 14, 3.2, p.z + p.nz * 14);
+  camera.lookAt(p.x, 6.5, p.z);
   camera.fov = 55;
   camera.updateProjectionMatrix();
 }

@@ -43,7 +43,7 @@ export const CARS = {
     id: 'gale', name: 'GALE', number: 11, tag: 'TOP SPEED',
     topKmh: 312, accel: 15.5, grip: 0.84, draftKmh: 14,
     color: 0x00c8b0, accent: 0x9ff5e0,
-    blurb: 'Fastest down the Lighthouse Straight. Loose through Crane Gate — chain it or lose it.',
+    blurb: 'Fastest down the Lighthouse Straight. Loose through Crane Gate.',
     bonus: 'CHAIN +1 PER CLEAN DRIFT',
   },
   reef: {
@@ -64,14 +64,14 @@ export const CARS = {
     id: 'buoy', name: 'BUOY', number: 9, tag: 'HEAVY', locked: true, price: 8500,
     topKmh: 258, accel: 12.0, grip: 0.92, draftKmh: 12,
     color: 0x7a5cff, accent: 0xc0b0ff,
-    blurb: 'A harbour tug with a race number. Slow to start, impossible to push off the line.',
+    blurb: 'A harbour tug with a race number. Slow to start, impossible to push.',
     bonus: 'WALL SCRAPES cost half speed',
   },
   ferry: {
     id: 'ferry', name: 'FERRY', number: 2, tag: 'BALANCED', locked: true, price: 12000,
     topKmh: 278, accel: 14.0, grip: 0.90, draftKmh: 14,
     color: 0x2ec8ff, accent: 0xa8e8ff,
-    blurb: 'The even keel. No weakness, no party trick — just pace, every lap.',
+    blurb: 'The even keel. No weakness, no party trick — just pace.',
     bonus: 'CHAIN never decays off-draft',
   },
   storm: {
@@ -172,7 +172,7 @@ export const FEATS = [
 export const CHAMPIONSHIP_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1, 0, 0];
 
 // The race the cover freezes: lap 2 of 3, P3, drafting ORCA at 296 km/h
-// down the Lighthouse Straight, CHAIN ×6.5, 0.4 s behind ORCA, MONSOON
+// down the Lighthouse Straight, CHAIN ×6.5, 0.3 s behind ORCA, MONSOON
 // 0.3 s behind us. Race time 2:29.772 = lap 1 (79.480) + 70.292 into
 // lap 2 — 7 s into S3 at best-lap pace (69,675 to reach S3; pace at the
 // cover spot is 77,368), ghost −0.350.
@@ -180,7 +180,7 @@ export const SAVE_STATE = {
   lap: 2, laps: 3, position: 3, field: 12,
   speedKmh: 296, bestLapMs: 83500, nitro: 2, nitroMax: 3,
   tyresPct: 82, raceTimeMs: 163718,
-  gapAheadS: 0.4, gapBehindS: 0.3,
+  gapAheadS: 0.3, gapBehindS: 0.3,
   leaderName: 'ORCA', chaserName: 'MONSOON',
   rainInLaps: 1, corner: 'T5 LIGHTHOUSE STRAIGHT',
   ghostMs: -350, sectorIndex: 2,
