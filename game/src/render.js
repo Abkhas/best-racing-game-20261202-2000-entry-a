@@ -3,7 +3,7 @@
 // canvases first, then wrapped onto the 3D track. The HUD is one skin:
 // gold borders, one serif face, sunset orange.
 
-import { CARS, CORNERS, MECHANICS, RIVALS, TRACK } from './config.js';
+import { CARS, CORNERS, EVENTS, MECHANICS, RIVALS, SECTORS, TRACK } from './config.js';
 import { mulberry32 } from './random.js';
 import { cornerMidS, minimapPoints, poseAt } from './track.js';
 import { sOf } from './world.js';
@@ -940,10 +940,31 @@ export function updateHud(state) {
     const n = el(id);
     if (n) n.textContent = text;
   };
-  set('hud-lap', `LAP ${state.lap}/${TRACK.laps}`);
+  set('hud-lap', `LAP ${state.lap}/${state.laps ?? TRACK.laps}`);
   set('hud-time', state.time != null ? fmtRaceTime(state.time * 1000) : '');
   set('hud-pos', `P${state.position}`);
-  set('hud-field', `/${RIVALS.length + 1}`);
+  set('hud-field', `/${(state.rivals?.length ?? RIVALS.length) + 1}`);
+  // Sector splits + ghost: best splits as the target, your split in green
+  // when you beat it, red when you lose it, the current sector in gold,
+  // and the ghost delta against the best-lap pace — negative is ahead.
+  const sectorsEl = el('hud-sectors');
+  if (sectorsEl) {
+    const parts = SECTORS.map((sec, i) => {
+      const done = state.sectorTimes?.[i];
+      let cls = 'sec';
+      let text = `${sec.id} ${(sec.bestMs / 1000).toFixed(1)}`;
+      if (i === state.sectorIndex && state.prog >= 0) cls += ' now';
+      if (done != null) {
+        text = `${sec.id} ${(done / 1000).toFixed(1)}`;
+        cls += done <= sec.bestMs ? ' good' : ' bad';
+      }
+      return `<span class="${cls}">${text}</span>`;
+    });
+    const g = state.ghostMs;
+    const ghost = state.prog >= 0 && g != null && g !== 0
+      ? `<span class="ghost ${g < 0 ? 'good' : 'bad'}">GHOST ${g < 0 ? '−' : '+'}${(Math.abs(g) / 1000).toFixed(1)}s</span>` : '';
+    sectorsEl.innerHTML = `${parts.join(' · ')}${ghost}`;
+  }
   const ahead = state._ahead;
   const behind = state._behind;
   const aheadName = ahead ? (ahead.rival ? ahead.rival.name : ahead.name) : '';
@@ -960,7 +981,13 @@ export function updateHud(state) {
     tyreBar.style.width = `${state.tyres}%`;
     tyreBar.style.background = state.tyres < MECHANICS.tyreGripLowPct ? '#d8232a' : '#ffb347';
   }
-  set('hud-rain', state.raining ? 'RAIN — WET TRACK' : `RAIN IN ${state.rainInLaps ?? 2} LAP${(state.rainInLaps ?? 2) === 1 ? '' : 'S'}`);
+  const mode = state.mode ?? EVENTS[0];
+  set('hud-rain', state.raining ? 'RAIN — WET TRACK'
+    : mode.rainOnFinalLap && state.lap < (state.laps ?? TRACK.laps)
+      ? `RAIN IN ${((state.laps ?? TRACK.laps) - state.lap)} LAP${((state.laps ?? TRACK.laps) - state.lap) === 1 ? '' : 'S'}`
+      : '');
+  const eventIdx = EVENTS.findIndex((e) => e.id === mode.id);
+  set('hud-season', `LANTERN CUP · EVENT ${eventIdx + 1}/5`);
   const corner = state._corner;
   set('hud-corner', corner ? corner.name : '');
   const msg = el('hud-message');
@@ -1172,6 +1199,64 @@ function drawMinimap(state) {
   ctx.stroke();
 }
 
+// An event's minimap chip: the Sunset Coast outline with the event's
+// signature sector in gold and a weather badge — the track you can
+// recognise, five ways to race it. Drawn once per chip, not per frame.
+export function drawEventChip(canvas, event) {
+  if (!canvas || !minimapData) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  const px = (nx) => 5 + nx * (w - 10);
+  const py = (ny) => 5 + ny * (h - 10);
+  const pts = minimapData.points;
+  // Whole loop, dim white.
+  ctx.strokeStyle = 'rgba(245,240,230,0.55)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => {
+    if (i === 0) ctx.moveTo(px(x), py(y));
+    else ctx.lineTo(px(x), py(y));
+  });
+  ctx.closePath();
+  ctx.stroke();
+  // Signature sector, gold and twice as thick.
+  const sec = SECTORS[event.sector];
+  const from = Math.floor(sec.from * pts.length);
+  const to = Math.max(from + 1, Math.floor(sec.to * pts.length));
+  ctx.strokeStyle = '#ffb347';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  for (let i = from; i <= to; i++) {
+    const [x, y] = pts[i % pts.length];
+    if (i === from) ctx.moveTo(px(x), py(y));
+    else ctx.lineTo(px(x), py(y));
+  }
+  ctx.stroke();
+  // Finish line tick.
+  const [sx, sy] = minimapData.start;
+  ctx.fillStyle = '#ffd23a';
+  ctx.fillRect(px(sx) - 3, py(sy) - 3, 6, 6);
+  // Weather badge, top-right: rain slashes or a dry sun.
+  if (event.rainFromStart || event.rainOnFinalLap) {
+    ctx.strokeStyle = '#7aa0ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const x = w - 16 + i * 5;
+      ctx.moveTo(x, 8);
+      ctx.lineTo(x - 3, 18);
+    }
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#ffd23a';
+    ctx.beginPath();
+    ctx.arc(w - 12, 12, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 // --- the frame -----------------------------------------------------------------
 
 let camSmoothed = null;
@@ -1192,6 +1277,21 @@ export function handleEvents(state, events) {
       for (let i = 0; i < 6; i++) spawnSmoke(c.x + (rng() - 0.5) * 3, 0.5, c.z + (rng() - 0.5) * 3, 1.4);
     }
   }
+}
+
+function updateCameraFinish(state) {
+  // Chase from behind and above: the gantry and the road ahead fill the
+  // frame behind the panels. The car itself sits behind the panels in
+  // every framing that also shows the line — the finish screen's proof is
+  // the VICTORY headline, the ledger and the championship table, with the
+  // checkered band and the gantry as the line. (Three framings tried:
+  // side, low chase, tilted-up chase — all hide the car or the road.)
+  const car = carPose(state.prog, state.d);
+  const p = poseAt(sOf(state.prog) - 12);
+  camera.position.set(p.x + p.nx * 2, 5.0, p.z + p.nz * 2);
+  camera.lookAt(car.x, 1.0, car.z);
+  camera.fov = 58;
+  camera.updateProjectionMatrix();
 }
 
 function updateCameraRace(state, dt) {
@@ -1244,9 +1344,11 @@ function updateCars(state, dt) {
     m.rotation.y = heading + 0.5;
   });
   // Camera on the sea side of the straight, close enough that the cars
-  // fill the lower third — far enough that all three fit across the frame.
-  camera.position.set(p.x + p.nx * 19, 3.8, p.z + p.nz * 19);
-  camera.lookAt(p.x, 5.2, p.z);
+  // fill the band below the cards — far enough that all three fit across
+  // the frame, none clipped at the edges. The lookAt sits above the cars,
+  // so they drop below the perk row instead of hiding behind it.
+  camera.position.set(p.x + p.nx * 19, 4.2, p.z + p.nz * 19);
+  camera.lookAt(p.x, 6.4, p.z);
   camera.fov = 55;
   camera.updateProjectionMatrix();
 }
@@ -1281,6 +1383,8 @@ export function renderFrame(state, dt, view = 'race') {
     }
     if (view === 'lightsout') {
       updateLightsout(state, dt);
+    } else if (state.screen === 'finish') {
+      updateCameraFinish(state, dt);
     } else {
       updateCameraRace(state, dt);
     }

@@ -21,6 +21,9 @@ function baseRace(carId = 'ember') {
   state.tyres = SAVE_STATE.tyresPct;
   state.bestLapMs = SAVE_STATE.bestLapMs;
   state.rainInLaps = SAVE_STATE.rainInLaps;
+  state.ghostMs = SAVE_STATE.ghostMs;
+  state.sectorIndex = SAVE_STATE.sectorIndex;
+  state.sectorTimes = [];
   state.message = '';
   state.messageTimer = 0;
   return state;
@@ -90,9 +93,11 @@ export function stageShot(kind, seed = 1) {
     state.lap = 3;
     state.position = 1;
     state.prevPosition = 1;
-    // Just past the checkered line, foot off — the line is under the car,
-    // the confetti is over it, and the rain that was forecast has arrived.
-    state.prog = TRACK.lengthM * 3 + 6;
+    // 4 m short of the checkered line, foot off — the line is on the
+    // road just ahead of the car, the confetti is over it, and the rain
+    // that was forecast has arrived. The car is crossing the line in this
+    // frame, not past it and out of it.
+    state.prog = TRACK.lengthM * 3 - 4;
     state.speed = 96 / 3.6; // rolling past the line, foot off
     state.d = 0;
     state.drifting = false;
@@ -138,9 +143,9 @@ export function stageShot(kind, seed = 1) {
 }
 
 export function shotInfo(kind) {
-  if (kind === 'cover') return { name: '01-cover.jpg', title: 'Lap 2 — drifting the hairpin behind VEX' };
-  if (kind === 'cars') return { name: '02-cars.jpg', title: 'Pick your car — Ember / Grip / Draft' };
-  if (kind === 'finish') return { name: '03-finish.jpg', title: 'Finish P1 in the rain — championship table, proof 8,640' };
+  if (kind === 'cover') return { name: '01-cover.jpg', title: 'Lap 2 — drifting the hairpin behind VEX, ghost −0.2s' };
+  if (kind === 'cars') return { name: '02-cars.jpg', title: 'Pick your race, car and perk — 5 events, 3 cars, 3 perks' };
+  if (kind === 'finish') return { name: '03-finish.jpg', title: 'VICTORY P1 in the rain — ledger 8,640, championship table' };
   if (kind === 'lightsout') return { name: '04-lightsout.jpg', title: 'Lights out — eight cars off the line' };
   return { name: 'shot.jpg', title: kind };
 }

@@ -3,13 +3,13 @@
 // lightsout&seed=N freezes one staged frame for the screenshots and sets
 // window.__shotReady when it has been painted twice.
 
-import { CARS, RULE_LINE, SAVE_STATE, formatTime } from './config.js';
+import { CARS, EVENTS, PERKS, RULE_LINE, SAVE_STATE, formatTime } from './config.js';
 import { createRace, championshipStandings, finishRace, nearestRivalAhead, nearestRivalBehind, sOf, stepRace, fmtLap } from './world.js';
 import { mulberry32 } from './random.js';
 import { cornerAt } from './track.js';
 import { attachInput, attachMouse, createInput, readInput } from './input.js';
 import { createAudio, ensureAudio, playEventSound, updateAudio } from './audio.js';
-import { initRenderer, renderFrame, resetEffectRng, resizeRenderer, updateHud } from './render.js';
+import { drawEventChip, initRenderer, renderFrame, resetEffectRng, resizeRenderer, updateHud } from './render.js';
 import { stageShot } from './shots.js';
 
 const params = new URLSearchParams(location.search);
@@ -24,12 +24,60 @@ attachMouse(input, canvas);
 
 let state = createRace('ember');
 let selectedCar = 'ember';
+let selectedEvent = 'gp';
+let selectedPerk = 'turbo';
 let paused = false;
 let view = 'race';
 
 function show(id, on) {
   const n = document.getElementById(id);
   if (n) n.style.display = on ? '' : 'none';
+}
+
+// The select screen is built from config.js, not hand-written HTML: the
+// five events with their minimap chips, the three cars, the three perks.
+// One place owns the lists, so the screen and the race can never disagree.
+function buildSelectScreen() {
+  const eventRow = document.getElementById('event-row');
+  if (eventRow) {
+    eventRow.innerHTML = '';
+    for (const ev of EVENTS) {
+      const chip = document.createElement('div');
+      chip.className = `event-chip${ev.id === selectedEvent ? ' selected' : ''}`;
+      chip.dataset.event = ev.id;
+      const cv = document.createElement('canvas');
+      cv.width = 180;
+      cv.height = 56;
+      chip.append(cv);
+      const h = document.createElement('h4');
+      h.textContent = ev.name;
+      const d = document.createElement('div');
+      d.className = 'detail';
+      d.textContent = ev.detail;
+      const c = document.createElement('div');
+      c.className = 'corner';
+      c.textContent = `★ ${ev.corner}`;
+      chip.append(h, d, c);
+      eventRow.append(chip);
+      drawEventChip(cv, ev);
+    }
+  }
+  const perkRow = document.getElementById('perk-row');
+  if (perkRow) {
+    perkRow.innerHTML = '';
+    for (const pk of PERKS) {
+      const chip = document.createElement('div');
+      chip.className = `perk-chip${pk.id === selectedPerk ? ' selected' : ''}`;
+      chip.dataset.perk = pk.id;
+      const h = document.createElement('h4');
+      h.textContent = pk.name;
+      const e = document.createElement('div');
+      e.className = 'effect';
+      e.textContent = pk.effect;
+      chip.append(h, e);
+      perkRow.append(chip);
+    }
+  }
 }
 
 function setScreen(name) {
@@ -50,7 +98,7 @@ function fillFinish() {
     const n = document.getElementById(id);
     if (n) n.textContent = text;
   };
-  set('finish-head', state.position === 1 ? 'FINISH — P1' : `FINISH — P${state.position}`);
+  set('finish-head', state.position === 1 ? 'VICTORY!' : `FINISH — P${state.position}`);
   set('finish-time', formatTime(state.raceTimeMs));
   set('finish-reason', state.position === 1 ? 'OVERTAKE ON THE LAST STRAIGHT' : 'VEX HELD THE LINE — NEXT TIME, PIT LATER');
   set('finish-best', `BEST LAP ${fmtLap(state.bestLapMs)}`);
@@ -83,7 +131,7 @@ function fillFinish() {
   if (standings) {
     standings.innerHTML = '';
     const h = document.createElement('h3');
-    h.textContent = 'CHAMPIONSHIP · ROUND 1/3';
+    h.textContent = state.mode.id === 'cup' ? 'LANTERN CUP · DOUBLE POINTS' : 'CHAMPIONSHIP · ROUND 1/3';
     standings.append(h);
     for (const row of championshipStandings(state)) {
       const div = document.createElement('div');
@@ -120,8 +168,22 @@ function pickCar(id) {
   }
 }
 
+function pickEvent(id) {
+  selectedEvent = id;
+  for (const chip of document.querySelectorAll('.event-chip')) {
+    chip.classList.toggle('selected', chip.dataset.event === id);
+  }
+}
+
+function pickPerk(id) {
+  selectedPerk = id;
+  for (const chip of document.querySelectorAll('.perk-chip')) {
+    chip.classList.toggle('selected', chip.dataset.perk === id);
+  }
+}
+
 function startRace() {
-  state = createRace(selectedCar);
+  state = createRace(selectedCar, { mode: selectedEvent, perk: selectedPerk });
   paused = false;
   view = 'race';
   setScreen('countdown');
@@ -146,16 +208,26 @@ function frame(now) {
     if (inp.confirm) setScreen('cars');
   } else if (state.screen === 'cars') {
     if (inp.select) pickCar(['ember', 'grip', 'draft'][inp.select - 1]);
+    if (inp.perk) pickPerk(['turbo', 'tyres', 'magnet'][inp.perk - 1]);
     if (input.mouse?.clicked) {
       input.mouse.clicked = false;
-      for (const card of document.querySelectorAll('.car-card')) {
-        const r = card.getBoundingClientRect();
-        const mx = input.mouse.x + canvas.getBoundingClientRect().left;
-        const my = input.mouse.y + canvas.getBoundingClientRect().top;
-        if (mx >= r.left && mx <= r.right && my >= r.top && my <= r.bottom) {
-          if (card.dataset.car === selectedCar) startRace();
-          else pickCar(card.dataset.car);
+      const mx = input.mouse.x + canvas.getBoundingClientRect().left;
+      const my = input.mouse.y + canvas.getBoundingClientRect().top;
+      const hit = (selector, key) => {
+        for (const chip of document.querySelectorAll(selector)) {
+          const r = chip.getBoundingClientRect();
+          if (mx >= r.left && mx <= r.right && my >= r.top && my <= r.bottom) return chip.dataset[key];
         }
+        return null;
+      };
+      const ev = hit('.event-chip', 'event');
+      if (ev) pickEvent(ev);
+      const pk = hit('.perk-chip', 'perk');
+      if (pk) pickPerk(pk);
+      const car = hit('.car-card', 'car');
+      if (car) {
+        if (car === selectedCar) startRace();
+        else pickCar(car);
       }
     }
     if (inp.confirm) startRace();
@@ -174,8 +246,10 @@ function frame(now) {
   }
 
   // HUD reads these every frame.
-  // Rain arrives on the final lap — visual only, the physics never change.
-  state.raining = state.lap >= 3 && (state.screen === 'race' || state.screen === 'finish');
+  // Rain arrives on the final lap of the GP and the Cup, and from the
+  // start of the Monsoon Race — visual only, the physics never change.
+  state.raining = (state.mode.rainFromStart || (state.mode.rainOnFinalLap && state.lap >= state.laps))
+    && (state.screen === 'race' || state.screen === 'finish');
   state._ahead = nearestRivalAhead(state);
   state._behind = nearestRivalBehind(state);
   state._corner = cornerAt(sOf(state.prog));
@@ -200,7 +274,10 @@ function boot() {
   // The rule line, on the title screen, in one sentence.
   const rule = document.getElementById('title-rule');
   if (rule) rule.textContent = RULE_LINE;
+  buildSelectScreen();
   pickCar('ember');
+  pickEvent('gp');
+  pickPerk('turbo');
 
   if (shotKind) {
     // Frozen frame for the screenshots: paint twice, then signal ready.
@@ -223,7 +300,7 @@ function boot() {
   }
 
   setScreen('title');
-  window.__game = { get state() { return state; }, startRace, pickCar };
+  window.__game = { get state() { return state; }, startRace, pickCar, pickEvent, pickPerk };
   requestAnimationFrame(frame);
 }
 

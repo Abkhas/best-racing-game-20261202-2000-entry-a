@@ -2,15 +2,17 @@
 // sound: the node sim imports this file and plays whole races, and the
 // browser renderer reads the same state. One step = one frame (1/60 s).
 
-import { CARS, CHAMPIONSHIP_POINTS, MECHANICS, RIVALS, TRACK } from './config.js';
-import { poseAt, speedLimitMs, cornerAt } from './track.js';
+import { CARS, CHAMPIONSHIP_POINTS, EVENTS, MECHANICS, PERKS, RIVALS, SECTORS, TRACK } from './config.js';
+import { bestPaceMsAt, poseAt, sectorAt, speedLimitMs, cornerAt } from './track.js';
 
 const KMH = 1 / 3.6;
 const ROAD_HALF = TRACK.roadHalfWidthM;
 
-export function createRace(carId = 'ember') {
+export function createRace(carId = 'ember', opts = {}) {
   const car = CARS[carId] ?? CARS.ember;
-  const rivals = RIVALS.map((r, i) => ({
+  const mode = EVENTS.find((e) => e.id === (opts.mode ?? 'gp')) ?? EVENTS[0];
+  const perk = PERKS.find((p) => p.id === (opts.perk ?? 'turbo')) ?? PERKS[0];
+  const rivals = mode.solo ? [] : RIVALS.map((r, i) => ({
     ...r,
     prog: -i * 8, // grid: VEX on pole, the rest 8 m apart behind
     d: (i % 2 === 0 ? -2.5 : 2.5),
@@ -22,7 +24,11 @@ export function createRace(carId = 'ember') {
   }));
   return {
     screen: 'countdown',
-    carId, car,
+    carId, car, mode, perk,
+    laps: mode.laps,
+    // Perk effects, applied once here so every later read is the real one.
+    draftKmh: car.draftKmh + (perk.id === 'magnet' ? 6 : 0),
+    tyreWearMult: perk.id === 'tyres' ? 0.5 : 1,
     time: 0, // race clock, seconds (countdown excluded)
     prog: -56, // player starts P8, 56 m behind the line
     d: 2.5,
@@ -31,7 +37,7 @@ export function createRace(carId = 'ember') {
     drifting: false,
     driftPts: 0,
     driftClean: true,
-    nitro: MECHANICS.nitroStart,
+    nitro: MECHANICS.nitroStart + (perk.id === 'turbo' ? 1 : 0),
     nitroActive: 0,
     tyres: 100,
     grip: 1,
@@ -43,6 +49,15 @@ export function createRace(carId = 'ember') {
     lap: 1,
     lapStart: 0,
     lapTimes: [],
+    // Sector splits + ghost, live: sectorTimes holds the completed splits
+    // of the current lap; ghostMs is (lap time so far) − (best pace here),
+    // negative when ahead of the ghost. lastLapSectorTimes keeps the
+    // finished lap's splits after the lap turns over, for the sim to check.
+    sectorIndex: 0,
+    sectorTimes: [],
+    sectorStartMs: 0,
+    lastLapSectorTimes: [],
+    ghostMs: 0,
     rivals,
     lights: 0, // 0 off, 1-3 reds, 4 = GO
     lightTimer: 0,
@@ -119,7 +134,7 @@ function stepPlayer(state, input, dt) {
     state.cornerId = corner.id;
     state.driftClean = true;
     if (speedKmh > limit * 3.6 * 0.95 && state.speed > 15) {
-      const wear = MECHANICS.tyreWearPerHardCornerPct * (car.id === 'grip' ? 0.5 : 1);
+      const wear = MECHANICS.tyreWearPerHardCornerPct * (car.id === 'grip' ? 0.5 : 1) * state.tyreWearMult;
       state.tyres = Math.max(0, state.tyres - wear);
       pushEvent(state, 'tyre-wear', { corner: corner.id, tyres: state.tyres });
     }
@@ -150,7 +165,7 @@ function stepPlayer(state, input, dt) {
   const cornerBoost = state.drifting ? 1.7 : 1;
   const gripFactor = state.drifting ? 1 : state.grip;
   let target = Math.min(car.topKmh * KMH, limit * gripFactor * cornerBoost);
-  if (state.drafting) target += (car.draftKmh * KMH);
+  if (state.drafting) target += (state.draftKmh * KMH);
   if (state.nitroActive > 0) {
     target += MECHANICS.nitroBonusKmh * KMH;
     state.nitroActive -= dt;
@@ -197,7 +212,7 @@ function stepPlayer(state, input, dt) {
     } else {
       state.driftPts += MECHANICS.driftPointsPerSec * dt;
       state.driftAngle += (input.steer * 0.55 - state.driftAngle) * Math.min(1, dt * 6);
-      state.tyres = Math.max(0, state.tyres - 0.55 * dt);
+      state.tyres = Math.max(0, state.tyres - 0.55 * state.tyreWearMult * dt);
       if (state.driftPts >= MECHANICS.driftHeadlineAt && state.driftPts - MECHANICS.driftPointsPerSec * dt < MECHANICS.driftHeadlineAt) {
         setHeadline(state, `DRIFT! +${MECHANICS.driftHeadlineAt}`);
         pushEvent(state, 'drift-headline', { points: MECHANICS.driftHeadlineAt });
@@ -389,14 +404,41 @@ export function stepRace(state, input, dt) {
   const lap = lapOf(state.prog);
   if (lap > state.lap) {
     state.lapTimes.push((state.time - state.lapStart) * 1000);
+    // Close the last sector of the lap that just ended, so its splits add
+    // up to exactly that lap's time.
+    state.sectorTimes.push(Math.round((state.time - state.lapStart) * 1000 - state.sectorTimes.reduce((a, b) => a + b, 0)));
+    state.lastLapSectorTimes = [...state.sectorTimes];
+    state.sectorTimes = [];
+    state.sectorIndex = 0;
+    state.sectorStartMs = 0;
     state.lapStart = state.time;
     state.lap = lap;
     pushEvent(state, 'lap', { lap, timeMs: state.lapTimes[state.lapTimes.length - 1] });
-    if (lap > TRACK.laps) {
+    if (lap > state.laps) {
       finishRace(state);
       return state.events;
     }
-    setHeadline(state, lap === TRACK.laps ? 'FINAL LAP — LAST STRAIGHT' : `LAP ${lap}/${TRACK.laps}`);
+    setHeadline(state, lap === state.laps ? 'FINAL LAP — LAST STRAIGHT' : `LAP ${lap}/${state.laps}`);
+  }
+
+  // Sector splits + ghost, every step once the car is past the line:
+  // crossing a sector boundary banks the split; the ghost is always
+  // (lap time so far) − (best pace here). Before the line the car is
+  // still on the grid (frac 0.98, sector 3 of a lap that never started),
+  // so nothing is tracked there.
+  if (state.prog >= 0) {
+    const nowMs = (state.time - state.lapStart) * 1000;
+    const si = sectorAt(sOf(state.prog));
+    if (si !== state.sectorIndex) {
+      state.sectorTimes.push(Math.round(nowMs - state.sectorStartMs));
+      state.sectorStartMs = nowMs;
+      state.sectorIndex = si;
+      const done = state.sectorTimes.length - 1;
+      const prev = state.sectorTimes[done];
+      const best = SECTORS[done].bestMs;
+      pushEvent(state, 'sector', { sector: done, ms: prev, vsBestMs: prev - best });
+    }
+    state.ghostMs = Math.round(nowMs - bestPaceMsAt(sOf(state.prog)));
   }
 
   // Position changes are overtakes.
@@ -419,7 +461,8 @@ export function finishRace(state) {
   state.raceTimeMs = Math.round((state.time + state.penaltyS) * 1000);
   const bestLapMs = state.lapTimes.length ? Math.min(...state.lapTimes) : 0;
   const topSpeedKmh = Math.round((state.topSpeedMs ?? 0) * 3.6);
-  const finishPoints = [5000, 3500, 2600, 2000, 1500, 1100, 800, 500][state.position - 1] ?? 500;
+  // The Lantern Cup pays double for the win — the same lines, doubled.
+  const finishPoints = ([5000, 3500, 2600, 2000, 1500, 1100, 800, 500][state.position - 1] ?? 500) * state.mode.pointsMult;
   const lines = [
     { label: `P${state.position} FINISH`, value: finishPoints },
     { label: `BEST LAP ${fmtLap(bestLapMs)}`, value: state.position === 1 ? 1200 : 600 },
@@ -450,7 +493,7 @@ export function championshipStandings(state) {
     ...state.rivals.map((r) => ({ name: r.name, number: r.number, color: r.color, isPlayer: false, prog: r.prog })),
   ];
   entries.sort((a, b) => b.prog - a.prog);
-  return entries.map((e, i) => ({ ...e, position: i + 1, points: CHAMPIONSHIP_POINTS[i] ?? 0 }));
+  return entries.map((e, i) => ({ ...e, position: i + 1, points: (CHAMPIONSHIP_POINTS[i] ?? 0) * state.mode.pointsMult }));
 }
 
 // Track the fastest speed the player ever reached (for the finish proof).

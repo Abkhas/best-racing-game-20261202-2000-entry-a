@@ -1,0 +1,9 @@
+Racing bounty opening — Thu 3 Dec 2026 03:00 WIB. Bounty: best-racing-game-20261202-2000 "Make the best racing game" ($100 FREE, top 50, 1st $20; blind 4 rounds r1 Thu 09:00 / r2 15:00 / r3 21:00 / final Fri 04 Dec 03:00 WIB).
+
+1. Verify the bounty is OPEN via the make.fun API (GET /api/competitions/best-racing-game-20261202-2000 — status open, publishedAt 2026-12-02T20:00:00Z). If not open yet, report that and stop — do NOT spawn builders before opening (thinking_in_window: sessions must start at/after opening).
+2. Run the SHORTLIST-ONLY retest (ClaudePeak Pro key, top 3-4 models for a game build: STD + code + vision) and pick the best model AT THAT MOMENT for the parallel builder. Record the pick.
+3. Spawn the TWO builders immediately with their briefs (do NOT wait for the user):
+   - Builder A (Muse): brief ~/workspace/makefun-racing-game-20261202-dev-scratch/racing-build-brief-a.md, repo ~/workspace/best-racing-game-20261202-2000-entry-a/
+   - Builder B (best model from the retest): brief ~/workspace/makefun-racing-game-20261202-dev-scratch/racing-build-brief-b.md, repo ~/workspace/best-racing-game-20261202-2000-entry-b/
+   Research: ~/workspace/makefun-racing-game-20261202-dev-scratch/racing-judge-pattern-research-20261202.md. Fresh kit level 92 — re-check the kit level at build time (download fresh if it rose).
+4. Report to the Game chat: bounty open confirmed, retest pick, both builders spawned with their concepts. Packaging + bundle + gate + submit follow the FULL AUTO loop — NEW PATTERN (Khase, 2 Dec 21:30 WIB): read ~/workspace/makefun-racing-game-20261202-dev-scratch/RACING-LOOP-NOTE.md FIRST (long context / short spec, deepen-after-lock instead of spawning fresh challengers). Briefs A/B were rewritten to the new pattern 2 Dec 21:37 WIB.

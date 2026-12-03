@@ -11,6 +11,7 @@ export const KEYS = {
   pause: ['Escape', 'KeyP'],
   restart: ['KeyR'],
   select: ['Digit1', 'Digit2', 'Digit3'],
+  perk: ['Digit4', 'Digit5', 'Digit6'],
   confirm: ['Enter', 'Space'],
 };
 
@@ -64,17 +65,21 @@ export function readInput(input) {
     restart: anyPressed(input, KEYS.restart),
     confirm: anyPressed(input, KEYS.confirm),
     select: [1, 2, 3].find((n) => anyPressed(input, [`Digit${n}`])) ?? 0,
+    perk: [1, 2, 3].find((n) => anyPressed(input, [`Digit${n + 3}`])) ?? 0,
   };
   input.pressed.clear();
   return out;
 }
 
-// Mouse: click the car cards on the select screen, click to confirm.
+// Mouse: click the cards on the select screen, click to confirm. The
+// listener lives on window, not the canvas: the select screens paint above
+// the canvas, so a click on a card never reaches the canvas element —
+// the v1 canvas-only listener silently ate every card click.
 export function attachMouse(input, element) {
   const handler = (e) => {
     const rect = element.getBoundingClientRect();
     input.mouse = { x: e.clientX - rect.left, y: e.clientY - rect.top, clicked: true };
   };
-  element.addEventListener('pointerdown', handler);
-  return () => element.removeEventListener('pointerdown', handler);
+  window.addEventListener('pointerdown', handler);
+  return () => window.removeEventListener('pointerdown', handler);
 }

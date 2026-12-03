@@ -3,8 +3,8 @@
 // hairpin, draft VEX, nitro on the last straight, pit when the tyres go.
 // Run: node sim.mjs — exits non-zero on the first failed assertion.
 
-import { CARS, FINISH_STATE, LEDGER, MECHANICS, SCORE_TOTAL, TRACK } from './game/src/config.js';
-import { cornerAt, speedLimitMs } from './game/src/track.js';
+import { CARS, FINISH_STATE, LEDGER, MECHANICS, SCORE_TOTAL, SECTORS, TRACK } from './game/src/config.js';
+import { bestPaceMsAt, cornerAt, sectorAt, speedLimitMs } from './game/src/track.js';
 import { createRace, finishRace, lapOf, sOf, stepRace } from './game/src/world.js';
 
 let failures = 0;
@@ -49,8 +49,8 @@ function autopilot(state) {
   return input;
 }
 
-function playRace(carId) {
-  const state = createRace(carId);
+function playRace(carId, mode = 'gp') {
+  const state = createRace(carId, { mode });
   const seen = { drift: false, draft: false, nitro: false, scrape: false, overtake: false, lap: false, pit: false, spin: false, falseStart: false };
   const dt = 1 / 60;
   let steps = 0;
@@ -230,6 +230,45 @@ for (const carId of ['grip', 'draft']) {
 }
 check('EMBER top speed beats GRIP top speed', CARS.ember.topKmh > CARS.grip.topKmh, `${CARS.ember.topKmh} vs ${CARS.grip.topKmh}`);
 check('DRAFT slipstream beats EMBER slipstream', CARS.draft.draftKmh > CARS.ember.draftKmh, `+${CARS.draft.draftKmh} vs +${CARS.ember.draftKmh}`);
+
+// --- 12. Sectors, ghost, events, perks -------------------------------------
+{
+  const sectorSum = SECTORS.reduce((a, s) => a + s.bestMs, 0);
+  check('sector bests sum to the best lap 1:23.410', sectorSum === FINISH_STATE.bestLapMs, `sum=${sectorSum}ms`);
+  check('sector boundaries cover the lap', SECTORS[0].from === 0 && SECTORS[2].to === 1 && SECTORS[0].to === SECTORS[1].from && SECTORS[1].to === SECTORS[2].from);
+  check('sectorAt: hairpin is S1, straight is S3', sectorAt(0.35 * TRACK.lengthM) === 0 && sectorAt(0.9 * TRACK.lengthM) === 2);
+  const pace035 = bestPaceMsAt(0.35 * TRACK.lengthM);
+  check('best pace at the hairpin is 26.86s (±0.15)', Math.abs(pace035 - 26860) < 150, `pace=${(pace035 / 1000).toFixed(2)}s`);
+  // The staged cover: 26.660 s into lap 2 at the hairpin, pace 26.860.
+  check('staged ghost at the cover is −0.200s', Math.abs((26660 - pace035) - (-200)) < 150, `ghost=${(26660 - pace035).toFixed(0)}ms`);
+  // A full race banks real sector splits that add up to the lap.
+  const { state: rs } = playRace('ember');
+  const lap1Sum = rs.lastLapSectorTimes.reduce((a, b) => a + b, 0);
+  check('a raced lap’s sector splits sum to the lap time', Math.abs(lap1Sum - rs.lapTimes[2]) < 120,
+    `splits=${rs.lastLapSectorTimes.join('+')}=${lap1Sum}ms vs lap ${rs.lapTimes[2]}ms`);
+  check('ghost stays a finite number through the race', Number.isFinite(rs.ghostMs), `ghost=${rs.ghostMs}ms`);
+  // Perks change the start, not the finish.
+  const pk = createRace('ember', { perk: 'turbo' });
+  check('TURBO TANK starts with 3 nitro', pk.nitro === MECHANICS.nitroStart + 1, `nitro=${pk.nitro}`);
+  check('GRIP TYRES halves wear', createRace('ember', { perk: 'tyres' }).tyreWearMult === 0.5);
+  check('MAGNET BUMPER adds +6 draft', createRace('ember', { perk: 'magnet' }).draftKmh === CARS.ember.draftKmh + 6);
+  const { state: pks } = playRace('ember');
+  check('a race with the default perk finishes', pks.screen === 'finish');
+  // Every event is a race that finishes.
+  for (const mode of ['tt', 'sprint', 'rain', 'cup']) {
+    const { state: ms } = playRace('ember', mode);
+    check(`${mode.toUpperCase()} event finishes`, ms.screen === 'finish', `P${ms.position}, ${(ms.raceTimeMs / 1000).toFixed(1)}s, ${ms.lapTimes.length} laps`);
+  }
+  const tts = createRace('ember', { mode: 'tt' });
+  check('time trial is solo, 1 lap', tts.rivals.length === 0 && tts.laps === 1, `rivals=${tts.rivals.length}, laps=${tts.laps}`);
+  check('Lantern Cup doubles the win', (() => {
+    const cs = createRace('ember', { mode: 'cup' });
+    cs.screen = 'race';
+    cs.position = 1;
+    finishRace(cs);
+    return cs.scoreLines[0].value === 10000;
+  })());
+}
 
 console.log(failures === 0 ? '\nSIM: ALL CHECKS PASSED' : `\nSIM: ${failures} CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

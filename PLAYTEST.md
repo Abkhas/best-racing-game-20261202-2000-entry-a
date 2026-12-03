@@ -150,3 +150,81 @@ Enter → setScreen path is untouched).
   all 1280×800, all under the 256 KiB cap.
 - Not done here (parent): bundle, kit-check, duel-gate, submit. Target r3
   21:00 WIB; r2 15:00 rides on the live v1 entry.
+
+## Deepen r2 — 03 Dec ~12:10–12:45 WIB (branch deepen-r2, from 7178bb3b)
+
+Neighbour gaps aimed at: (1) track-select with 5 events as minimaps,
+(2) sector splits + ghost delta on the HUD, (3) VICTORY + confetti on
+finish, (4) cover as scale ledger, (5) perk select. Design: 5 real
+playable events on Sunset Coast (not 5 fake circuits) — GP (3 laps, 8
+cars, rain lap 3, T1 Hairpin), Time Trial (1 lap, solo, ghost on),
+Dusk Sprint (2 laps, 8 cars, dry, T2–T3 S-Curves), Monsoon Race (3
+laps, 8 cars, rain from start, T4 Kink), Lantern Cup (3 laps, 8 cars,
+2× points, T5 Straight). Perks as a real choice: TURBO TANK (+1 nitro
+at start), GRIP TYRES (wear ×0.5), MAGNET BUMPER (draft +6 km/h).
+Default loadout GP + EMBER + TURBO.
+
+Physics: sector bests S1 33,555 / S2 34,289 / S3 15,566 ms sum to best
+lap 1:23.410. Best pace at the hairpin (frac 0.35) = 26.86 s; staged
+ghost −0.200 s. SAVE_STATE.raceTimeMs fixed 167310 → 112900 (clock
+1:52.900): v2's 2:47.310 was impossible (81 s into lap 2 at the
+hairpin of an 83.410 lap). Nitro story consistent across shots:
+lightsout NITRO 3, cover NITRO 2, finish 0.
+
+Eye-check cycles (6 total incl. the r1 cycle):
+1. Cover GOOD, lightsout GOOD. Cars PROBLEM (3D cars hidden behind
+   the cards/perk row). Finish PROBLEM (side camera hides car + line
+   behind the DOM panels).
+2. CSS tightened; cars camera 17 m / lookAt 7.6: cars visible but
+   clipped at the bottom and edges. Finish side camera: checkered
+   line reads big, car still hidden behind the panels.
+3. Cars camera 19 m / lookAt 6.4: all three cars fully in frame,
+   DRAFT "21" plate reads — DONE. Finish chase from behind-above
+   (12 m, y 5.0), car staged 4 m short of the line: gantry + road +
+   confetti + VICTORY + ledger + championship all read — DONE.
+4. Finish low chase (9 m, y 2.4): car peeks between the panels only.
+5. Finish tilted-up chase (lookAt y 8): gantry close-up, no road, no
+   car — worse. Reverted to the cycle-3 camera; the finish screen's
+   proof is VICTORY + ledger + championship, the car cannot be shown
+   without a layout redesign the shot does not need.
+6. Final confirmation: all 4 shipped shots re-viewed, no regressions.
+
+LIVE BUG FOUND + FIXED: mouse clicks on the event/perk chips did
+nothing — the pointerdown listener was on the canvas, but the select
+screens paint above it, so a click on a card never reached the canvas
+(the v1 canvas-only listener silently ate every card click; only keys
+worked). Fixed in input.js: the listener now lives on window (rect
+still from the canvas). Verified live: clicking Monsoon + Grip Tyres
+selects them; keys 4/5/6 and 1/2/3 also work.
+
+## Live smoke test r2 — 03 Dec ~12:35 WIB
+
+`/tmp/live-check-r2.mjs` (CDP, 21 checks, ALL PASSED): boot with no
+`?shot=` — title screen, zero console errors. 5 event chips + 3 perk
+chips built, minimap canvases 180×56. Click Monsoon → mode rain;
+click Grip Tyres → perk tyres; key 6 → magnet; key 2 → GRIP car.
+Race starts in monsoon + magnet + grip (laps 3, rivals 7, nitro 2,
+draft 16 = car 10 + magnet 6, wear ×1). Forced lap 2 at the hairpin:
+live ghost −254 ms (≈ the staged −200 ms; the −616 ms read later is
+the ghost drifting as the car runs 60 m/s through the hairpin where
+best pace grows ~33 ms/m — correct behaviour, verified by probe).
+Monsoon rains from the start; sector strip live; season line
+"LANTERN CUP · EVENT 4/5". Time trial starts solo, 1 lap, 0 rivals.
+
+## Verification (this round)
+
+- `node --check` on all `game/src/*.js` + `node sim.mjs` — ALL CHECKS
+  PASSED (incl. §12: sectors sum to best lap; staged ghost −224 ms vs
+  −200 target; raced lap's sector splits sum exactly to lap time
+  102,333 ms; all 3 perks; all 5 events finish; TT solo 1 lap; cup
+  doubles the win to 10,000).
+- Run-gate: `run-gate.py --repo . --entry main.ts --out dossier.json
+  --cmd "node {entry}"` — RUN-GATE PASS as user **nobody**, read-only
+  cwd copy: dossier.json 737,471 B, mode 0644, sha256
+  48dfb861388903d244924aa1fd306a5798fc845648ca01a00443d1d5e5d776f5.
+  Two further nobody runs byte-identical (same sha).
+- Screenshots: `screenshots/01-cover.jpg` (105,466 B), `02-cars.jpg`
+  (142,392 B), `03-finish.jpg` (111,478 B), `04-lightsout.jpg`
+  (93,581 B) — all 1280×800, all under the 256 KiB cap.
+- Not done here (parent): bundle, kit-check, duel-gate, submit.
+  Target r3 21:00 WIB + final Fri 03:00 WIB; r2 15:00 rides on live v2.

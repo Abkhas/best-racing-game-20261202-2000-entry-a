@@ -3,7 +3,7 @@
 // same corner everywhere. Units are metres; the loop is scaled to exactly
 // 4200 m. Travel direction follows the control points in order.
 
-import { CORNERS, TRACK } from './config.js';
+import { CORNERS, FINISH_STATE, SECTORS, TRACK } from './config.js';
 
 // Control points (x east, z south), in order of travel. The long straight
 // runs along the south edge by the sea; the hairpin bites at the east end;
@@ -169,6 +169,50 @@ export function cornerAt(s) {
 
 export function cornerById(id) {
   return CORNERS.find((c) => c.id === id);
+}
+
+// Which sector an arc distance falls in (0, 1 or 2).
+export function sectorAt(s) {
+  const frac = wrapS(s) / TRACK.lengthM;
+  for (let i = 0; i < SECTORS.length; i++) {
+    if (frac >= SECTORS[i].from && frac < SECTORS[i].to) return i;
+  }
+  return SECTORS.length - 1;
+}
+
+// Best-lap pace at an arc distance: the perfect-line floor (same model as
+// the sim's §10 floor — 5 m steps, hairpin drifted at limit × 1.7, capped
+// at 74.4 m/s) scaled so the whole lap is exactly the staged best lap,
+// 1:23.410. The ghost delta is (your lap time so far) − (this pace): a
+// negative number means you are ahead of the ghost. The sector bests in
+// config.js are this table read at the sector boundaries, so the splits,
+// the ghost and the best lap can never disagree.
+let paceTable = null;
+function buildPaceTable() {
+  const step = 5;
+  const n = Math.ceil(TRACK.lengthM / step);
+  const cum = [0];
+  let floor = 0;
+  for (let i = 0; i < n; i++) {
+    const s = i * step;
+    let v = speedLimitMs(s);
+    if (cornerAt(s).id === 'hairpin') v = Math.min(v * 1.7, 74.4);
+    v = Math.min(v, 74.4);
+    const dt = step / v;
+    floor += dt;
+    cum.push(cum[i] + dt);
+  }
+  const scale = FINISH_STATE.bestLapMs / 1000 / floor;
+  return cum.map((t) => t * scale * 1000);
+}
+
+export function bestPaceMsAt(s) {
+  if (!paceTable) paceTable = buildPaceTable();
+  const target = wrapS(s);
+  const step = 5;
+  const i = Math.min(paceTable.length - 2, Math.floor(target / step));
+  const frac = (target - i * step) / step;
+  return paceTable[i] + (paceTable[i + 1] - paceTable[i]) * frac;
 }
 
 // Arc distance of the middle of a corner — where boards and staging sit.
