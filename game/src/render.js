@@ -1,7 +1,7 @@
-// EMBERLINE GP — everything you see. A painted sunset world, not a flat
-// demo: the sky, asphalt, sand, sea and billboards are all painted on
+// STORMBREAK GP — everything you see. A painted night-storm world, not a
+// flat demo: the sky, asphalt, coast, sea and billboards are all painted on
 // canvases first, then wrapped onto the 3D track. The HUD is one skin:
-// gold borders, one serif face, sunset orange.
+// gold borders, one serif face, storm gold on dark slate.
 
 import { CARS, CORNERS, EVENTS, MECHANICS, RIVALS, SECTORS, TRACK } from './config.js';
 import { mulberry32 } from './random.js';
@@ -36,61 +36,61 @@ function speckle(ctx, w, h, rng, n, colors, sizeMax) {
 function paintSky() {
   return canvasTexture(1024, 512, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#2b1a4e');
-    g.addColorStop(0.35, '#6b2d6e');
-    g.addColorStop(0.55, '#c94b4b');
-    g.addColorStop(0.72, '#ff7a2e');
-    g.addColorStop(0.85, '#ffb347');
-    g.addColorStop(1, '#ffd98a');
+    g.addColorStop(0, '#04060f');
+    g.addColorStop(0.35, '#0a1226');
+    g.addColorStop(0.55, '#0e1a33');
+    g.addColorStop(0.72, '#12233d');
+    g.addColorStop(0.85, '#16294a');
+    g.addColorStop(1, '#1a3054');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(77);
-    // Painted cloud streaks, lit from below.
+    // Painted cloud streaks, lit cold from below.
     for (let i = 0; i < 26; i++) {
       const y = 60 + rng() * 260;
       const x = rng() * w;
       const len = 90 + rng() * 260;
       const cg = ctx.createLinearGradient(x, y, x + len, y);
-      cg.addColorStop(0, 'rgba(255,150,90,0)');
-      cg.addColorStop(0.5, `rgba(255,${140 + Math.floor(rng() * 60)},120,${0.25 + rng() * 0.3})`);
-      cg.addColorStop(1, 'rgba(255,150,90,0)');
+      cg.addColorStop(0, 'rgba(140,170,220,0)');
+      cg.addColorStop(0.5, `rgba(${140 + Math.floor(rng() * 40)},${170 + Math.floor(rng() * 30)},220,${0.15 + rng() * 0.25})`);
+      cg.addColorStop(1, 'rgba(140,170,220,0)');
       ctx.fillStyle = cg;
       ctx.beginPath();
       ctx.ellipse(x + len / 2, y, len / 2, 8 + rng() * 14, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Low sun, big and warm, with a glow halo.
-    const sunX = w * 0.68;
-    const sunY = h * 0.74;
-    const halo = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 190);
-    halo.addColorStop(0, 'rgba(255,220,140,0.95)');
-    halo.addColorStop(0.35, 'rgba(255,160,60,0.55)');
-    halo.addColorStop(1, 'rgba(255,140,50,0)');
+    // A cold moon, high and pale, with a thin halo.
+    const moonX = w * 0.72;
+    const moonY = h * 0.3;
+    const halo = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 160);
+    halo.addColorStop(0, 'rgba(220,235,255,0.9)');
+    halo.addColorStop(0.35, 'rgba(160,190,240,0.4)');
+    halo.addColorStop(1, 'rgba(140,170,230,0)');
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#fff3c4';
+    ctx.fillStyle = '#e8f0ff';
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 42, 0, Math.PI * 2);
+    ctx.arc(moonX, moonY, 30, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffe9a0';
+    ctx.fillStyle = '#cfe0ff';
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 30, 0, Math.PI * 2);
+    ctx.arc(moonX, moonY, 20, 0, Math.PI * 2);
     ctx.fill();
   });
 }
 
 function paintAsphalt() {
   const t = canvasTexture(256, 256, (ctx, w, h) => {
-    // Bright grey-blue asphalt, not mud: at sheet scale a dark brown road
-    // reads as dirt. The warm sheen stays, but faint.
-    ctx.fillStyle = '#5d5a68';
+    // Dark wet asphalt: at sheet scale a pale road reads as daylight.
+    // The cold sheen stays, but faint.
+    ctx.fillStyle = '#2c2d36';
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(41);
-    speckle(ctx, w, h, rng, 2600, ['#767380', '#4a4757', '#82808e', '#3a3742'], 3);
-    // Warm sunset sheen across the top half — faint now.
+    speckle(ctx, w, h, rng, 2600, ['#3a3b46', '#23242c', '#45464f', '#1a1b21'], 3);
+    // Cold storm sheen across the top half — faint now.
     const sheen = ctx.createLinearGradient(0, 0, 0, h);
-    sheen.addColorStop(0, 'rgba(255,140,60,0.10)');
-    sheen.addColorStop(0.5, 'rgba(255,140,60,0.03)');
+    sheen.addColorStop(0, 'rgba(140,170,220,0.10)');
+    sheen.addColorStop(0.5, 'rgba(140,170,220,0.04)');
     sheen.addColorStop(1, 'rgba(0,0,0,0.06)');
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, w, h);
@@ -125,19 +125,19 @@ function paintKerb() {
   return t;
 }
 
-function paintSand() {
+function paintCoast() {
   return canvasTexture(512, 512, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#e8c07a');
-    g.addColorStop(0.5, '#dfb26a');
-    g.addColorStop(1, '#c99a52');
+    g.addColorStop(0, '#232c3d');
+    g.addColorStop(0.5, '#1c2434');
+    g.addColorStop(1, '#141b28');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(123);
-    speckle(ctx, w, h, rng, 3200, ['#f2d49a', '#b98d4e', '#8a6a3a', '#e8c98f'], 3);
-    // Grass tufts creeping in from the infield.
+    speckle(ctx, w, h, rng, 3200, ['#2e3a4f', '#18202e', '#0f1520', '#28344a'], 3);
+    // Wet pine needles and dark grass tufts creeping in from the infield.
     for (let i = 0; i < 260; i++) {
-      ctx.strokeStyle = `rgba(${90 + Math.floor(rng() * 60)},${120 + Math.floor(rng() * 50)},40,0.7)`;
+      ctx.strokeStyle = `rgba(${40 + Math.floor(rng() * 40)},${70 + Math.floor(rng() * 40)},${50 + Math.floor(rng() * 30)},0.7)`;
       const x = rng() * w;
       const y = rng() * h;
       ctx.beginPath();
@@ -151,18 +151,18 @@ function paintSand() {
 function paintSea() {
   return canvasTexture(512, 512, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#1c4a72');
-    g.addColorStop(0.45, '#2a6a94');
-    g.addColorStop(0.75, '#e8873a');
-    g.addColorStop(1, '#ffb347');
+    g.addColorStop(0, '#04101d');
+    g.addColorStop(0.45, '#0a2436');
+    g.addColorStop(0.75, '#0d3048');
+    g.addColorStop(1, '#123a56');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(55);
-    // Sun glitter: a bright column on the water.
+    // Moon glitter: a cold column on the water.
     for (let i = 0; i < 500; i++) {
       const x = w * 0.62 + (rng() - 0.5) * (60 + rng() * 190);
       const y = h * 0.5 + rng() * h * 0.5;
-      ctx.fillStyle = `rgba(255,${200 + Math.floor(rng() * 55)},120,${0.15 + rng() * 0.5})`;
+      ctx.fillStyle = `rgba(${190 + Math.floor(rng() * 40)},${210 + Math.floor(rng() * 30)},255,${0.10 + rng() * 0.35})`;
       ctx.fillRect(x, y, 2 + rng() * 9, 1 + rng() * 2);
     }
     for (let i = 0; i < 300; i++) {
@@ -328,8 +328,8 @@ function numberDecalTexture(number) {
 function makeCarMesh({ color, accent, shape, number }) {
   const g = new THREE.Group();
   // A little emissive lift so a rival 25 m ahead still reads as a coloured
-  // car, not a dark rectangle, in the sunset light.
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.15, emissive: color, emissiveIntensity: 0.16 });
+  // car, not a dark rectangle, in the night.
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.15, emissive: color, emissiveIntensity: 0.28 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x14121a, roughness: 0.7, metalness: 0.1 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x2a3a4a, roughness: 0.25, metalness: 0.3 });
   const accentMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.4, metalness: 0.2 });
@@ -348,14 +348,14 @@ function makeCarMesh({ color, accent, shape, number }) {
       ? { rear: -1.95, glassTop: 1.23, glassZ: -0.2, nose: 1.95, bodyTop: 0.71 }
       : { rear: -2.25, glassTop: 0.94, glassZ: -0.9, nose: 2.65, bodyTop: 0.6 };
   if (shape === 'wedge') {
-    // Low, wide, nose-down — the EMBER / VEX silhouette.
+    // Low, wide, nose-down — the TEMPEST silhouette.
     add(new THREE.BoxGeometry(1.9, 0.42, 4.4), bodyMat, 0, 0.42, 0);
     add(new THREE.BoxGeometry(1.5, 0.34, 1.7), glassMat, 0, 0.78, -0.3);
     add(new THREE.BoxGeometry(1.9, 0.1, 0.5), accentMat, 0, 0.5, 2.05);
     add(new THREE.BoxGeometry(0.14, 0.3, 0.7), darkMat, -0.85, 0.8, -2.05);
     add(new THREE.BoxGeometry(0.14, 0.3, 0.7), darkMat, 0.85, 0.8, -2.05);
   } else if (shape === 'hatch') {
-    // Tall cabin, short nose — the GRIP / JUNO silhouette.
+    // Tall cabin, short nose — the GRIP silhouette.
     add(new THREE.BoxGeometry(1.85, 0.5, 3.9), bodyMat, 0, 0.46, 0);
     add(new THREE.BoxGeometry(1.6, 0.55, 2.2), glassMat, 0, 0.95, -0.2);
     add(new THREE.BoxGeometry(1.7, 0.1, 0.9), accentMat, 0, 0.55, -1.7);
@@ -448,6 +448,8 @@ let draftLabel = null;
 let gantryLights = [];
 let rng = mulberry32(20261202);
 let minimapData = null;
+let beamMesh = null;
+let rainField = null;
 
 let smokeTex = null;
 
@@ -522,23 +524,20 @@ function placeOnTrack(mesh, s, d, y = 0) {
   return mesh;
 }
 
-function makePalm(rngLocal) {
+function makePine(rngLocal) {
   const g = new THREE.Group();
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.9 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e7a3a, roughness: 0.8, side: THREE.DoubleSide });
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 7 + rngLocal() * 3, 7), trunkMat);
-  trunk.position.y = 3.5;
-  trunk.rotation.z = (rngLocal() - 0.5) * 0.16;
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2a1f16, roughness: 0.9 });
+  const pineMat = new THREE.MeshStandardMaterial({ color: 0x14261e, roughness: 0.9, side: THREE.DoubleSide });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 3 + rngLocal() * 1.5, 7), trunkMat);
+  trunk.position.y = 1.5;
   trunk.castShadow = true;
   g.add(trunk);
-  for (let i = 0; i < 7; i++) {
-    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.4, 4), leafMat);
-    const a = (i / 7) * Math.PI * 2;
-    leaf.position.set(Math.cos(a) * 1.1, 7.2, Math.sin(a) * 1.1);
-    leaf.rotation.set(Math.sin(a) * 1.1, 0, -Math.cos(a) * 1.1);
-    leaf.scale.set(1, 1, 0.28);
-    leaf.castShadow = true;
-    g.add(leaf);
+  // Three stacked cones, dark blue-green — a pine reads at night, a palm does not.
+  for (let i = 0; i < 3; i++) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.2 - i * 0.55, 3.2, 8), pineMat);
+    cone.position.y = 3.2 + i * 2.2;
+    cone.castShadow = true;
+    g.add(cone);
   }
   return g;
 }
@@ -581,21 +580,21 @@ export function initRenderer(canvas) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.0;
 
   scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xd98a5a, 900, 2900);
 
-  // Painted sunset sky dome.
+  // Painted night-storm sky dome.
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(3200, 32, 18),
     new THREE.MeshBasicMaterial({ map: paintSky(), side: THREE.BackSide, fog: false }),
   );
   scene.add(sky);
 
-  // Warm low sun + soft ambient.
-  const sun = new THREE.DirectionalLight(0xffb347, 2.6);
-  sun.position.set(-900, 260, 700);
+  // Cold high moon + soft ambient.
+  const sun = new THREE.DirectionalLight(0x9fb8ff, 1.1);
+  sun.position.set(-600, 900, 400);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -160;
@@ -604,21 +603,21 @@ export function initRenderer(canvas) {
   sun.shadow.camera.bottom = -160;
   sun.shadow.camera.far = 2600;
   scene.add(sun);
-  scene.add(new THREE.AmbientLight(0x8a5a7a, 0.85));
-  const hemi = new THREE.HemisphereLight(0xffb347, 0x5a3a28, 0.9);
+  scene.add(new THREE.AmbientLight(0x1c2a44, 0.9));
+  const hemi = new THREE.HemisphereLight(0x2a3a55, 0x0c1420, 0.9);
   scene.add(hemi);
-  const fill = new THREE.DirectionalLight(0x7a86c8, 0.5);
+  const fill = new THREE.DirectionalLight(0x7a86c8, 0.7);
   fill.position.set(600, 400, -800);
   scene.add(fill);
 
-  // Ground: painted sand, big enough to hold the whole circuit.
-  const sandTex = paintSand();
-  sandTex.wrapS = THREE.RepeatWrapping;
-  sandTex.wrapT = THREE.RepeatWrapping;
-  sandTex.repeat.set(10, 8);
+  // Ground: painted storm coast, big enough to hold the whole circuit.
+  const coastTex = paintCoast();
+  coastTex.wrapS = THREE.RepeatWrapping;
+  coastTex.wrapT = THREE.RepeatWrapping;
+  coastTex.repeat.set(10, 8);
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(3600, 2400),
-    new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ map: coastTex, roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(0, -0.15, 0);
@@ -664,25 +663,25 @@ export function initRenderer(canvas) {
   finish.rotation.z = Math.atan2(poseAt(0).tx, poseAt(0).tz);
   scene.add(finish);
 
-  // "BRAKE!" painted on the asphalt before the hairpin.
+  // "BRAKE!" painted on the asphalt before the lighthouse hairpin.
   const brakeTex = paintBrakeWord();
   const brake = new THREE.Mesh(
     new THREE.PlaneGeometry(26, 6.5),
     new THREE.MeshBasicMaterial({ map: brakeTex, transparent: true, depthWrite: false }),
   );
-  placeOnTrack(brake, cornerMidS('hairpin') - 190, 0, 0.06);
+  placeOnTrack(brake, cornerMidS('lighthouse') - 190, 0, 0.06);
   brake.rotation.x = -Math.PI / 2;
-  brake.rotation.z = Math.atan2(poseAt(cornerMidS('hairpin') - 190).tx, poseAt(cornerMidS('hairpin') - 190).tz);
+  brake.rotation.z = Math.atan2(poseAt(cornerMidS('lighthouse') - 190).tx, poseAt(cornerMidS('lighthouse') - 190).tz);
   scene.add(brake);
 
   // Corner boards + a billboard or two, trackside — small enough and far
   // enough out that they never block the racing line on camera.
   const boardDefs = [
-    { s: cornerMidS('hairpin') + 90, d: -15, text: 'T1', sub: 'THE HAIRPIN' },
-    { s: cornerMidS('s-curves'), d: 15, text: 'T2–T3', sub: 'S-CURVES' },
-    { s: cornerMidS('kink'), d: -15, text: 'T4', sub: 'THE KINK' },
-    { s: 3300, d: 15, text: 'T5', sub: 'THE LONG STRAIGHT' },
-    { s: 600, d: -15, text: 'SUNSET COAST', sub: 'EMBERLINE GP · 4.2 KM' },
+    { s: cornerMidS('lighthouse') + 90, d: -15, text: 'T1', sub: 'THE LIGHTHOUSE HAIRPIN' },
+    { s: cornerMidS('pines'), d: 15, text: 'T2–T3', sub: 'THE PINES' },
+    { s: cornerMidS('kink'), d: -15, text: 'T4', sub: 'THE BUOY KINK' },
+    { s: 3300, d: 15, text: 'T5', sub: 'THE HARBOUR STRAIGHT' },
+    { s: 600, d: -15, text: 'STORMBREAK COAST', sub: 'STORMBREAK GP · 4.6 KM' },
   ];
   for (const b of boardDefs) {
     const board = new THREE.Mesh(
@@ -700,7 +699,7 @@ export function initRenderer(canvas) {
   // Start gantry with the lights — a physical arch, not a flat banner:
   // thick posts with foot plates and diagonal braces, a truss beam with
   // top and bottom chords, verticals and diagonals, a checkered face strip
-  // on the front, the red SUNSET COAST board, and a floodlight bar on top.
+  // on the front, the red STORMBREAK COAST board, and a floodlight bar on top.
   // The finish camera looks at it from behind the cars, so the structure
   // has to read from the chase side: posts, truss and flags, not just the
   // board. (r3: the r2 beam was one dark box — the judge read the finish
@@ -768,7 +767,7 @@ export function initRenderer(canvas) {
   }
   const beamBoard = new THREE.Mesh(
     new THREE.PlaneGeometry(16, 1.8),
-    new THREE.MeshStandardMaterial({ map: paintBoard('SUNSET COAST', null, '#d8232a', '#ffffff'), roughness: 0.7 }),
+    new THREE.MeshStandardMaterial({ map: paintBoard('STORMBREAK COAST', null, '#d8232a', '#ffffff'), roughness: 0.7 }),
   );
   // Faces the approaching cars (west), not the cars that already passed.
   beamBoard.position.set(0, 8.4, -0.55);
@@ -808,21 +807,83 @@ export function initRenderer(canvas) {
     scene.add(stand);
   }
 
-  // Palms: a ragged line along the coast and a few in the infield.
-  const palmRng = mulberry32(555);
+  // Pines: a ragged line along the coast and a few in the infield — the
+  // cover is staged in the pines, under the lighthouse.
+  const pineRng = mulberry32(555);
   for (let i = 0; i < 46; i++) {
-    const s = palmRng() * TRACK.lengthM;
-    const side = palmRng() < 0.62 ? 1 : -1;
-    const d = side * (11 + palmRng() * 26);
-    const palm = makePalm(palmRng);
-    placeOnTrack(palm, s, d, 0);
-    const sc = 0.8 + palmRng() * 0.7;
-    palm.scale.set(sc, sc, sc);
-    scene.add(palm);
+    const s = pineRng() * TRACK.lengthM;
+    const side = pineRng() < 0.62 ? 1 : -1;
+    const d = side * (11 + pineRng() * 26);
+    const pine = makePine(pineRng);
+    placeOnTrack(pine, s, d, 0);
+    const sc = 0.8 + pineRng() * 0.7;
+    pine.scale.set(sc, sc, sc);
+    scene.add(pine);
   }
+  // The lighthouse, on the left cliff at the pines — the cover is staged
+  // here, and the beam sweeps the road. The beam angle is a function of
+  // race time, so a frozen shot is deterministic and live play sweeps.
+  const lighthouse = new THREE.Group();
+  const towerMat = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.8 });
+  const towerBandMat = new THREE.MeshStandardMaterial({ color: 0x8a2f35, roughness: 0.8 });
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.0, 22, 12), towerMat);
+  tower.position.y = 11;
+  tower.castShadow = true;
+  lighthouse.add(tower);
+  for (const y of [6, 14]) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.6, 2.2, 12), towerBandMat);
+    band.position.y = y;
+    lighthouse.add(band);
+  }
+  const lampRoom = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.6, 1.9, 2.4, 10),
+    new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4, metalness: 0.4 }),
+  );
+  lampRoom.position.y = 23;
+  lighthouse.add(lampRoom);
+  const lampGlow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.9, 12, 10),
+    new THREE.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffdf80, emissiveIntensity: 3 }),
+  );
+  lampGlow.position.y = 23;
+  lighthouse.add(lampGlow);
+  // The beam: two opposite additive cones from the lamp room, sweeping the
+  // road — a real lighthouse throws a double beam, so one arm always
+  // crosses the track whatever the sweep angle.
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xffe9a0, transparent: true, opacity: 0.2,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
+  });
+  beamMesh = new THREE.Group();
+  for (const dir of [0, Math.PI]) {
+    const beamGeo = new THREE.ConeGeometry(14, 420, 16, 1, true);
+    beamGeo.translate(0, -210, 0);
+    beamGeo.rotateX(Math.PI / 2);
+    beamGeo.rotateY(dir);
+    beamMesh.add(new THREE.Mesh(beamGeo, beamMat));
+  }
+  beamMesh.position.y = 23;
+  lighthouse.add(beamMesh);
+  placeOnTrack(lighthouse, cornerMidS('pines'), -22, 0);
+  scene.add(lighthouse);
+  // Rain: a seeded field of thin slanted streaks, centred on the camera
+  // each frame so the storm follows the player. Deterministic per shot.
+  const rainGeo = new THREE.BufferGeometry();
+  const rainRng = mulberry32(777);
+  const rainPts = [];
+  for (let i = 0; i < 700; i++) {
+    const x = (rainRng() - 0.5) * 120;
+    const y = (rainRng() - 0.5) * 40;
+    const z = (rainRng() - 0.5) * 120;
+    const len = 1.2 + rainRng() * 1.8;
+    rainPts.push(x, y, z, x - 0.3, y - len, z + 0.2);
+  }
+  rainGeo.setAttribute('position', new THREE.Float32BufferAttribute(rainPts, 3));
+  rainField = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0x9fb8d8, transparent: true, opacity: 0.4 }));
+  scene.add(rainField);
 
-  // Hills to the north, low and wide against the sunset — not pyramids.
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x6b4a6e, roughness: 1 });
+  // Ridges to the north, low and wide against the storm sky — not pyramids.
+  const hillMat = new THREE.MeshStandardMaterial({ color: 0x0e1a26, roughness: 1 });
   const hillRng = mulberry32(88);
   for (let i = 0; i < 9; i++) {
     const hill = new THREE.Mesh(new THREE.ConeGeometry(160 + hillRng() * 200, 90 + hillRng() * 90, 12), hillMat);
@@ -849,7 +910,7 @@ export function initRenderer(canvas) {
   });
 
   // Labels that live in the world.
-  vexLabel = makeLabel('VEX · P1 · +0.4s', { fg: '#ff8fa0', border: '#d21f3c' });
+  vexLabel = makeLabel('SABLE · P1 · +0.6s', { fg: '#ff8fa0', border: '#d21f3c' });
   scene.add(vexLabel);
   draftLabel = makeLabel('+12 DRAFT', { fg: '#8ff0c0', border: '#19b37a', scale: 0.8 });
   draftLabel.visible = false;
@@ -1076,11 +1137,11 @@ export function updateHud(state) {
   }
   const speed = el('hud-speedlines');
   if (speed) speed.style.opacity = state.speed > 45 ? Math.min(0.55, (state.speed - 45) / 60) : '0';
-  const vex = el('hud-rival-next');
-  if (vex) {
-    const vexState = state.rivals?.find((r) => r.id === 'vex');
-    vex.textContent = vexState
-      ? `VEX · ${vexState.state === 'PIT' ? 'PITS LAP 3 — YOUR WINDOW' : vexState.state === 'BLOCK' ? 'BLOCKS — DON’T DRAFT' : 'DEFENDS THE INSIDE'}`
+  const rivalNext = el('hud-rival-next');
+  if (rivalNext) {
+    const vexState = state.rivals?.find((r) => r.id === 'sable');
+    rivalNext.textContent = vexState
+      ? `SABLE · ${vexState.state === 'PIT' ? 'PITS LAP 3 — YOUR WINDOW' : vexState.state === 'BLOCK' ? 'BLOCKS — DON’T DRAFT' : 'DEFENDS THE INSIDE'}`
       : '';
   }
   drawRain(state);
@@ -1273,7 +1334,7 @@ function drawMinimap(state) {
   ctx.stroke();
 }
 
-// An event's minimap chip: the Sunset Coast outline with the event's
+// An event's minimap chip: the Stormbreak Coast outline with the event's
 // signature sector in gold and a weather badge — the track you can
 // recognise, five ways to race it. Drawn once per chip, not per frame.
 export function drawEventChip(canvas, event) {
@@ -1356,7 +1417,7 @@ export function handleEvents(state, events) {
 function updateCameraFinish(state) {
   // Chase from behind and above, pulled back to 30 m: the three lead cars
   // cross the line in sequence in the open centre band between the side
-  // panels — JUNO nearest, VEX mid, the player at the line — with the
+  // panels — the player at the line, SABLE mid, the field behind — with the
   // gantry arch framing them. (r2: 12 m back, rivals behind the camera,
   // player behind the panels — no car visible at all. Three framings
   // tried then: side, low chase, tilted-up chase — all hide the car or
@@ -1464,17 +1525,17 @@ export function renderFrame(state, dt, view = 'race') {
     } else {
       updateCameraRace(state, dt);
     }
-    // VEX gap label, floating over the leader — hidden on the finish
+    // Leader gap label, floating over the leader — hidden on the finish
     // screen, where the proof panel carries the result, and on the
-    // lights-out grid, where the nearest car ahead is NINA, not VEX.
-    const vex = (state.rivals ?? []).find((r) => r.id === 'vex');
+    // lights-out grid, where the nearest car ahead is the pole sitter, not the leader.
+    const vex = (state.rivals ?? []).reduce((a, r) => (!a || r.prog > a.prog ? r : a), null);
     if (vex && vexLabel && state.screen !== 'finish' && view !== 'lightsout') {
       const c = carPose(vex.prog, vex.d);
       const gapS = Math.max(0, (vex.prog - state.prog) / Math.max(1, state.speed || 20));
       vexLabel.visible = true;
       vexLabel.position.set(c.x, 3.4, c.z);
       // Rebuild the text only when the gap changes by a tenth.
-      const text = `VEX · P1 · +${gapS.toFixed(1)}s`;
+      const text = `${vex.name} · P1 · +${gapS.toFixed(1)}s`;
       if (vexLabel.userData.text !== text) {
         vexLabel.userData.text = text;
         const next = makeLabel(text, { fg: '#ff8fa0', border: '#d21f3c' });
@@ -1541,6 +1602,9 @@ export function renderFrame(state, dt, view = 'race') {
     if (!confettiPool.some((c) => c.life > 0)) burstConfetti();
     updateConfetti(dt);
   }
+  // The lighthouse beam sweeps with race time — deterministic per frozen shot.
+  if (beamMesh) beamMesh.rotation.y = (state.time || 0) * 0.25;
+  if (rainField) rainField.position.copy(camera.position);
   updateSmoke(dt);
   updateSkids(dt);
   renderer.render(scene, camera);
