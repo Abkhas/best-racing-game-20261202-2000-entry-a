@@ -294,6 +294,8 @@ function boot() {
     const staged = stageShot(shotKind, seed);
     state = staged.state;
     view = staged.view;
+    // Lets the cover lay its HUD out differently from the in-race frames.
+    document.body.dataset.shot = shotKind;
     setScreen(staged.screen);
     if (staged.screen === 'finish') fillFinish();
     state._ahead = nearestRivalAhead(state);

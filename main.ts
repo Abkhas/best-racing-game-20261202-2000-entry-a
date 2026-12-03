@@ -18,6 +18,7 @@ import {
   mkdirSync,
   openSync,
   readdirSync,
+  readFileSync,
   readSync,
   writeFileSync,
 } from 'node:fs';
@@ -70,9 +71,32 @@ try {
   process.exitCode = 1;
 }
 
+// Every shot ships at 1280x800 so the dossier's four frames sit side by side
+// at one size on the judge's wall. The header is parsed rather than trusted:
+// a resized capture would otherwise pass the byte and type checks silently.
+function imageSize(buf: Buffer): { w: number; h: number } | null {
+  if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) {
+    return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+  }
+  if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < buf.length) {
+      if (buf[i] !== 0xff) return null;
+      const marker = buf[i + 1];
+      const len = buf.readUInt16BE(i + 2);
+      // SOF0..SOF15, minus DHT (C4), JPG (C8) and DAC (CC).
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        return { w: buf.readUInt16BE(i + 7), h: buf.readUInt16BE(i + 5) };
+      }
+      i += 2 + len;
+    }
+  }
+  return null;
+}
+
 // A plain walk of game/ + screenshots/ under the same caps, so a local run
 // names every refusal instead of only the first one buildDossier stops at.
-// It reads directory listings and the first 8 bytes of each screenshot.
+// It reads directory listings and each screenshot's header (magic + size).
 function listRefusals(dir: string, caps: DossierCaps): string[] {
   const found: string[] = [];
   const gameDir = join(dir, 'game');
@@ -152,6 +176,12 @@ function listRefusals(dir: string, caps: DossierCaps): string[] {
       }
       if (!head.equals(pngHead) && !(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) {
         found.push(`dossier: screenshots/${name} is neither a PNG nor a JPEG`);
+      } else {
+        const size = imageSize(readFileSync(path));
+        if (!size) found.push(`dossier: screenshots/${name} has an unreadable header`);
+        else if (size.w !== 1280 || size.h !== 800) {
+          found.push(`dossier: screenshots/${name} is ${size.w}x${size.h} (must be 1280x800)`);
+        }
       }
     }
   }

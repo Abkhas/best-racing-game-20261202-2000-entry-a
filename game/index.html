@@ -53,8 +53,11 @@
   .bar > div { height: 100%; background: var(--gold); }
   #hud-decisions { bottom: 14px; left: 14px; text-align: left; font-size: 17px; line-height: 1.4; white-space: nowrap; }
   #hud-decisions b { color: var(--gold); }
-  #hud-headline { top: 24%; left: 50%; transform: translate(-50%, -50%); font-size: 84px; font-weight: bold; color: #ffd23a; letter-spacing: 2px; white-space: nowrap; transition: opacity 0.2s; }
-  #hud-chain { top: 31%; left: 50%; transform: translateX(-50%); font-size: 26px; font-weight: bold; color: #ffd23a; letter-spacing: 1px; white-space: nowrap; transition: opacity 0.2s; }
+  #hud-headline { top: 19%; left: 50%; transform: translate(-50%, -50%); font-size: 46px; font-weight: bold; color: #ffd23a; letter-spacing: 2px; white-space: nowrap; transition: opacity 0.2s; }
+  #hud-chain { top: 23.2%; left: 50%; transform: translateX(-50%); font-size: 22px; font-weight: bold; color: #ffd23a; letter-spacing: 1px; white-space: nowrap; transition: opacity 0.2s; }
+  /* Cover only: the instruction strip belongs to the live race, not to a
+     frame where the road is the subject — it sat across the tarmac. */
+  body[data-shot="cover"] #hud-decisions { display: none; }
   #hud-message { top: 38%; left: 50%; transform: translateX(-50%); font-size: 24px; font-weight: bold; color: #ff6a5a; white-space: nowrap; transition: opacity 0.2s; }
   #hud-credits { font-size: 15px; color: #ffd98a; margin-top: 6px; letter-spacing: 1px; }
   #hud-speedlines { position: fixed; inset: 0; pointer-events: none; opacity: 0;
@@ -133,7 +136,7 @@
     <div id="hud-sectors"></div>
   </div>
   <div class="cluster panel" id="hud-left">
-    <div id="hud-pos">P8<span class="dim" id="hud-field">/8</span></div>
+    <div id="hud-pos"><span id="hud-place">P8</span><span class="dim" id="hud-field">/8</span></div>
     <div id="hud-gap"></div>
     <div id="hud-chaser"></div>
   </div>

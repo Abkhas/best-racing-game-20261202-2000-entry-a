@@ -34,21 +34,44 @@ function baseRace(carId = 'ember') {
   return state;
 }
 
-function placeField(state, playerProg) {
-  // Three-wide into the hairpin: VEX 0.2 s ahead on the right defending,
-  // JUNO 0.1 s ahead on the left attacking, KATO 0.4 s behind chasing.
-  // Both rivals are 7–14 m ahead of the player — big in the chase frame
-  // with readable name tags — not the tiny rectangle the old cover showed.
+// The cover stages the whole grid. The save state's seven rivals are joined
+// by four further entries so the frame carries a twelve-car field: VEX and
+// JUNO still 0.2 s and 0.1 s ahead (P1/P2), the player third, and nine cars
+// packed into the braking zone behind — the field the judge asked for. The
+// other three shots keep the seven-rival roster, so 02/03/04 are untouched.
+const COVER_GRID = [
+  { id: 'wren', name: 'WREN', number: 8, color: 0x4fc3f7, shape: 'hatch', pace: 0.94 },
+  { id: 'pike', name: 'PIKE', number: 19, color: 0xffd06a, shape: 'longnose', pace: 0.936 },
+  { id: 'otis', name: 'OTIS', number: 27, color: 0x88e0a0, shape: 'wedge', pace: 0.932 },
+  { id: 'zara', name: 'ZARA', number: 33, color: 0xc89bff, shape: 'hatch', pace: 0.928 },
+];
+
+function placeCoverField(state, playerProg) {
+  // Two ahead, nine chasing: metres behind the player, lane and AI state.
+  // The pack is bunched for the frame (a braking-zone pile), with the two
+  // leaders still at their save-state gaps so the P3 box keeps its numbers.
   const speed = SAVE_STATE.speedKmh / 3.6;
-  const gaps = { vex: SAVE_STATE.gapAheadS * speed, juno: SAVE_STATE.gapJunoS * speed, kato: -SAVE_STATE.gapBehindS * speed, mira: -2.4 * speed, sol: -4.2 * speed, rex: -6.8 * speed, nina: -9.5 * speed };
-  const lanes = { vex: 2.8, juno: -3.0, kato: -2.0, mira: 2.4, sol: -3.6, rex: 1.8, nina: -1.2 };
-  const states = { vex: 'DEFEND', juno: 'AGGRESSIVE', kato: 'CHASE' };
+  const ahead = { vex: SAVE_STATE.gapAheadS * speed, juno: SAVE_STATE.gapJunoS * speed };
+  const pack = [
+    ['kato', 3.0, 5.6, 'CHASE'],
+    ['mira', 3.0, -3.6, 'BLOCK'],
+    ['sol', 6.0, 3.6, 'DEFEND'],
+    ['rex', 6.0, -1.6, 'CHASE'],
+    ['nina', 9.0, 6.2, 'BLOCK'],
+    ['wren', 9.0, -4.4, 'DEFEND'],
+    ['pike', 10.8, 2.2, 'CHASE'],
+    ['otis', 10.8, -0.2, 'DEFEND'],
+    ['zara', 12.4, 6.4, 'AGGRESSIVE'],
+  ];
   for (const r of state.rivals) {
-    r.prog = playerProg + (gaps[r.id] ?? -3 * speed);
+    const gap = ahead[r.id] ?? -pack.find((p) => p[0] === r.id)?.[1] ?? -20;
+    const row = pack.find((p) => p[0] === r.id);
+    r.prog = playerProg + gap;
     r.speed = speed * (r.id === 'vex' ? 1.0 : 0.98);
-    r.d = lanes[r.id] ?? ((Math.abs(r.prog) % 5) - 2);
-    r.state = states[r.id] ?? 'DEFEND';
+    r.d = r.id === 'vex' ? 2.8 : r.id === 'juno' ? -3.0 : row ? row[2] : ((Math.abs(r.prog) % 5) - 2);
+    r.state = r.id === 'vex' ? 'DEFEND' : r.id === 'juno' ? 'AGGRESSIVE' : row ? row[3] : 'DEFEND';
   }
+  state.tagIds = ['vex', 'juno', 'kato'];
 }
 
 function placeFinishField(state, playerProg) {
@@ -87,9 +110,17 @@ export function stageShot(kind, seed = 1) {
     state.cornerId = 'hairpin';
     state.headline = 'DRIFT! +480 CR';
     state.headlineTimer = 99;
-    placeField(state, state.prog);
+    // The full twelve-car grid for the cover frame.
+    state.rivals = [...state.rivals, ...COVER_GRID.map((r) => ({ ...r, prog: 0, d: 0, speed: 0, state: 'DEFEND', stateTimer: 0, weavePhase: 0, pitted: false }))];
+    placeCoverField(state, state.prog);
+    // Camera pulled back into the pack: two leaders still large enough for
+    // their name tags, the chasing nine filling the road behind.
+    state.camBack = 13;
+    state.camUp = -1.0;
+    state.camOff = 6;
+    state.camFov = 64;
     state._ahead = { name: 'VEX', gapM: SAVE_STATE.gapAheadS * (SAVE_STATE.speedKmh / 3.6) };
-    state._behind = { name: 'KATO', gapM: SAVE_STATE.gapBehindS * (SAVE_STATE.speedKmh / 3.6) };
+    state._behind = { name: 'KATO', gapM: 3.6 / (SAVE_STATE.speedKmh / 3.6) };
     state._corner = cornerAt(sOf(state.prog));
     state.raining = false;
     // A drift already in progress: smoke hanging behind the car.

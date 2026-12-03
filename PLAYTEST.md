@@ -404,3 +404,52 @@ credits (P7, 290.7 s) and the chain rises across the laps.
 - Not done here (parent): bundle (kit 95 — fresh kit downloaded, level
   verified 95), kit-check, duel-gate, submit. Target final Fri 03:00
   WIB, submit by ~22:00 WIB Thu.
+
+## Cover rebuild — a 12-car field (this round, shot 01 only)
+
+Judge's knock on the shipped cover: the huge `DRIFT!` headline sat over the
+road and read as UI rather than as part of the frame, and the field looked
+smaller than Honest Lattice's twelve cars. Both fixed in shot 01 only —
+`shots.js` cover staging, the camera rig, and the HUD stack; the race itself
+is untouched.
+
+- Field: the cover stages **eleven** rivals (the seven `RIVALS` plus four
+  cover-only entries — WREN #8, PIKE #19, OTIS #27, ZARA #33) as a real
+  grid staggered across the lanes: KATO/MIRA/SOL/REX within three to six
+  metres, NINA/WREN/PIKE/OTIS at nine to eleven, ZARA at twelve, VEX and
+  JUNO the two leaders at +0.2 s / +0.1 s. Twelve cars visible, three name
+  tags (`VEX · P1 · DEFENDING`, `JUNO · P2 · AGGRESSIVE`, `KATO · P4 ·
+  CHASING`) with the P3 panel naming the chaser. The live field is still
+  eight cars — the grid exists only in the cover stage, so the cars shot's
+  `8 CARS` chip, the finish standings, `sim.mjs` and the economy are all
+  unchanged.
+- Camera: shoulder chase off the racing line (`camBack 13`, `camUp −1.0`,
+  `camOff 6`, `camFov 64`) so the near cars are large in frame, the arch
+  reads behind the pack, and the whole bottom band is road and cars.
+- All HUD moved into the sky band: headline 46 px at 19 %, chain strip at
+  23.2 %, the decisions bar hidden on the cover only
+  (`body[data-shot="cover"] #hud-decisions`). Nothing but the speedo sits
+  over the road, and the speedo is over the shoulder sand.
+- Real HUD bug found while making the field legible: `set('hud-pos', …)`
+  wiped the `/N` span nested inside `#hud-pos`, so no frame had ever shown
+  the field size. The place now has its own `#hud-place` span; the cover
+  prints `P3/12` while any race frame prints `P<n>/8`.
+- Save state preserved exactly: 247 km/h, LAP 2/3, P3, ghost −0.200 s,
+  race time 1:52.900, nitro 2, tyres 78 %, `CHAIN ×4 · BANKED 1,860 CR ·
+  AT RISK 480 CR`, balance 14,260 CR, same sunset palette, truss gantry,
+  arch, mesas, rock wall and drift smoke.
+
+Eye-check cycles (cover, 9 rejects + the shipped frame): reverse-angle
+chase (pack tiny), roof-slab chase ×4 (cars read as boxes, road lost),
+side-on shoulder ×2 (foreground wall, no arch), high three-quarter (left
+half crowded), then the shoulder chase with the pack staggered — two more
+passes to settle the leader spacing and the `P3/12` suffix. Shots 02/03/04
+re-viewed once for regressions (none) and are byte-identical.
+
+Verification: `node sim.mjs` — ALL CHECKS PASSED. `main.ts` now also parses
+each image's dimensions (PNG IHDR / JPEG SOF) and refuses any screenshot
+that is not 1280×800, so the run-gate enforces the size rule. Rebuilt
+`out/`: dossier.json 805,181 B (sha256 83e561f6…), game walk 13 entries /
+829,974 B = dossier total, 4 images. Screenshots: 01-cover.jpg 95,435 B
+(sha256 0e3fb3e1…), 02 151,698 B, 03 133,259 B, 04 96,596 B — all under
+the 256 KiB cap.

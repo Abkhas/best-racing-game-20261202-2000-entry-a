@@ -445,6 +445,17 @@ let flameL = null;
 let flameR = null;
 let vexLabel = null;
 let junoLabel = null;
+let katoLabel = null;
+let ninaLabel = null;
+// The stickers that ride above rival cars, keyed by rival id. The cover
+// stages four (two leaders, two chasers); a normal race keeps the two it
+// has always shown, because state.tagIds is only set by the cover.
+const TAG_SPECS = {
+  vex: { fg: '#ff8fa0', border: '#d21f3c', y: 5.4, scale: 0.4 },
+  juno: { fg: '#8ff0e0', border: '#12b5a5', y: 4.2, scale: 0.4 },
+  kato: { fg: '#ffe27a', border: '#f2c200', y: 2.5, scale: 0.3 },
+  nina: { fg: '#ffb4cc', border: '#ff8fb0', y: 2.4, scale: 0.3 },
+};
 let draftLabel = null;
 let gantryLights = [];
 let rng = mulberry32(20261202);
@@ -1006,6 +1017,12 @@ export function initRenderer(canvas) {
   scene.add(vexLabel);
   junoLabel = makeLabel('JUNO · P2 · AGGRESSIVE', { fg: '#8ff0e0', border: '#12b5a5', scale: 0.4 });
   scene.add(junoLabel);
+  katoLabel = makeLabel('KATO · P4 · CHASING', { fg: '#ffe27a', border: '#f2c200', scale: 0.3 });
+  katoLabel.visible = false;
+  scene.add(katoLabel);
+  ninaLabel = makeLabel('NINA · P12 · BLOCKING', { fg: '#ffb4cc', border: '#ff8fb0', scale: 0.3 });
+  ninaLabel.visible = false;
+  scene.add(ninaLabel);
   draftLabel = makeLabel('+12 DRAFT', { fg: '#8ff0c0', border: '#19b37a', scale: 0.8 });
   draftLabel.visible = false;
   scene.add(draftLabel);
@@ -1171,7 +1188,10 @@ export function updateHud(state) {
   };
   set('hud-lap', `LAP ${state.lap}/${state.laps ?? TRACK.laps}`);
   set('hud-time', state.time != null ? fmtRaceTime(state.time * 1000) : '');
-  set('hud-pos', `P${state.position}`);
+  // The place and the field total are separate spans: writing the place
+  // into #hud-pos used to wipe the /N span inside it, so no frame ever
+  // showed how many cars were in the field.
+  set('hud-place', `P${state.position}`);
   set('hud-field', `/${(state.rivals?.length ?? RIVALS.length) + 1}`);
   // Sector splits + ghost: best splits as the target, your split in green
   // when you beat it, red when you lose it, the current sector in gold,
@@ -1541,12 +1561,20 @@ function updateCameraFinish(state) {
 function updateCameraRace(state, dt) {
   const c = carPose(state.prog, state.d);
   const heading = c.heading + state.driftAngle * 0.5;
-  const back = 10 + Math.min(4, (state.speed || 0) * 0.03);
-  const height = 4.0 + Math.min(1.5, (state.speed || 0) * 0.012);
-  const tx = c.x - Math.sin(heading) * back;
-  const tz = c.z - Math.cos(heading) * back;
-  const lx = c.x + Math.sin(heading) * 22;
-  const lz = c.z + Math.cos(heading) * 22;
+  // A shot may stage a wider grid than the chase cam can hold: camBack /
+  // camUp pull the camera into the pack without touching a live race.
+  const back = 10 + Math.min(4, (state.speed || 0) * 0.03) + (state.camBack ?? 0);
+  const height = 4.0 + Math.min(1.5, (state.speed || 0) * 0.012) + (state.camUp ?? 0);
+  // camOff slides the cover's camera onto the shoulder, so the shot looks
+  // across the pack at three-quarter angle instead of straight down the
+  // roofs. Zero for every live race.
+  const off = state.camOff ?? 0;
+  const ox = -Math.cos(heading) * off;
+  const oz = Math.sin(heading) * off;
+  const tx = c.x - Math.sin(heading) * back + ox;
+  const tz = c.z - Math.cos(heading) * back + oz;
+  const lx = c.x + Math.sin(heading) * 22 + ox * 0.4;
+  const lz = c.z + Math.cos(heading) * 22 + oz * 0.4;
   if (!camSmoothed) camSmoothed = { x: tx, y: height, z: tz, lx, lz };
   const k = Math.min(1, dt * 6);
   camSmoothed.x += (tx - camSmoothed.x) * k;
@@ -1562,7 +1590,7 @@ function updateCameraRace(state, dt) {
     camSmoothed.z + (rng() - 0.5) * shake,
   );
   camera.lookAt(camSmoothed.lx, 1.2, camSmoothed.lz);
-  const targetFov = 62 + Math.min(14, (state.speed || 0) * 0.22);
+  const targetFov = state.camFov ?? (62 + Math.min(14, (state.speed || 0) * 0.22));
   camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 3);
   camera.updateProjectionMatrix();
 }
@@ -1615,16 +1643,22 @@ export function renderFrame(state, dt, view = 'race') {
   if (view === 'cars') {
     playerMesh.visible = false;
     for (const m of rivalMeshes.values()) m.visible = false;
-    vexLabel.visible = false;
-    junoLabel.visible = false;
+    for (const s of [vexLabel, junoLabel, katoLabel, ninaLabel]) if (s) s.visible = false;
     draftLabel.visible = false;
     updateCars(state, dt);
   } else {
     for (const m of selectMeshes) m.visible = false;
     placeCar(playerMesh, state.prog, state.d, state.driftAngle);
     for (const r of state.rivals ?? []) {
-      const m = rivalMeshes.get(r.id);
-      if (m) placeCar(m, r.prog, r.d, 0);
+      let m = rivalMeshes.get(r.id);
+      if (!m) {
+        // A grid larger than RIVALS (the cover's twelve) introduces cars
+        // after init: build them on demand so every field entry is in frame.
+        m = makeCarMesh({ color: r.color ?? 0xb0b0b0, accent: 0xffffff, shape: r.shape ?? 'wedge', number: r.number ?? 0 });
+        scene.add(m);
+        rivalMeshes.set(r.id, m);
+      }
+      placeCar(m, r.prog, r.d, 0);
     }
     if (view === 'lightsout') {
       updateLightsout(state, dt);
@@ -1638,9 +1672,11 @@ export function renderFrame(state, dt, view = 'race') {
     // Hidden on the finish screen (the proof panel carries the result) and
     // on the lights-out grid (the nearest car ahead is NINA, not VEX).
     // Shown only while the rival is ahead and within 45 m — a label over
-    // a car a lap away is noise.
+    // a car a lap away is noise. A state.tagIds list may add chasers the
+    // cover puts alongside the player (a few metres back, never a lap).
     const stateWord = (s) => ({ DEFEND: 'DEFENDING', BLOCK: 'BLOCKING', PIT: 'PITTING', AGGRESSIVE: 'AGGRESSIVE', CHASE: 'CHASING' }[s] ?? 'DEFENDING');
-    const updateRivalLabel = (sprite, rivalId, fg, border, labelY) => {
+    const tagIds = state.tagIds ?? null;
+    const updateRivalLabel = (sprite, rivalId, fg, border, labelY, scale = 0.4) => {
       const rival = (state.rivals ?? []).find((r) => r.id === rivalId);
       if (!sprite) return;
       if (!rival || state.screen === 'finish' || view === 'lightsout') {
@@ -1648,7 +1684,12 @@ export function renderFrame(state, dt, view = 'race') {
         return;
       }
       const gapM = rival.prog - state.prog;
-      if (gapM <= 0 || gapM > 45) {
+      const tagged = !!tagIds && tagIds.includes(rivalId);
+      if (!tagged && (gapM <= 0 || gapM > 45)) {
+        sprite.visible = false;
+        return;
+      }
+      if (tagged && (gapM < -22 || gapM > 45)) {
         sprite.visible = false;
         return;
       }
@@ -1663,16 +1704,25 @@ export function renderFrame(state, dt, view = 'race') {
       sprite.position.set(c.x, labelY, c.z);
       // Rebuild the text only when it changes by a tenth.
       const text = `${rival.name} · P${pos} · ${stateWord(rival.state)}`;
-      if (sprite.userData.text !== text) {
+      if (sprite.userData.text !== text || sprite.userData.scale !== scale) {
         sprite.userData.text = text;
-        const next = makeLabel(text, { fg, border, scale: 0.4 });
+        sprite.userData.scale = scale;
+        const next = makeLabel(text, { fg, border, scale });
         sprite.material.map = next.material.map;
         sprite.material.needsUpdate = true;
         sprite.scale.copy(next.scale);
       }
     };
-    updateRivalLabel(vexLabel, 'vex', '#ff8fa0', '#d21f3c', 5.4);
-    updateRivalLabel(junoLabel, 'juno', '#8ff0e0', '#12b5a5', 4.2);
+    const shown = tagIds ?? ['vex', 'juno'];
+    const labelFor = { vex: vexLabel, juno: junoLabel, kato: katoLabel, nina: ninaLabel };
+    for (const [id, sprite] of Object.entries(labelFor)) {
+      if (!shown.includes(id)) {
+        if (sprite) sprite.visible = false;
+        continue;
+      }
+      const spec = TAG_SPECS[id];
+      updateRivalLabel(sprite, id, spec.fg, spec.border, spec.y, spec.scale);
+    }
     // Draft bonus, over our own roof while we sit in the slipstream.
     if (draftLabel) {
       draftLabel.visible = !!state.drafting && state.screen !== 'finish';
