@@ -42,6 +42,9 @@ if (existsSync(join(here, 'screenshots'))) {
   cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 }
 
+chmodCopiedFiles(join(out, 'game'));
+chmodCopiedFiles(join(out, 'screenshots'));
+
 // The scorer's caps for this competition: text is capped, and the rest
 // refuse an entry the scorer would refuse (more than 4 screenshots or one
 // over 256 KiB; game/ over 993 entries or 48 MiB; a path over 1000 bytes).
@@ -63,6 +66,21 @@ try {
   console.error(`main.ts: no dossier.json written: ${err.message}`);
   for (const line of listRefusals(out, caps)) console.error(`  ${line}`);
   process.exitCode = 1;
+}
+
+// cpSync keeps the source file modes, so a chmod after the copy is what makes
+// every copied file readable by the grader. Only files are chmodded: the
+// output directory itself is pre-created as root and cannot be chmodded.
+function chmodCopiedFiles(root: string): void {
+  const stack: string[] = [root];
+  while (stack.length > 0) {
+    const dir = stack.pop()!;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, e.name);
+      if (e.isDirectory()) stack.push(path);
+      else if (e.isFile()) chmodSync(path, 0o644);
+    }
+  }
 }
 
 // A plain walk of game/ + screenshots/ under the same caps, so a local run
