@@ -1,108 +1,124 @@
-// Synthesised sound only — no audio files, nothing copied from anywhere.
-// Engine hum (two detuned oscillators through a low-pass), a filtered-noise
-// skid, and short blips for the lights, nitro and the finish.
+// Synthesised harbour sound — no files, nothing sampled. A low engine pair
+// that tracks the speedo, plus short blips for gate, bank, miss, charge and
+// the chequered flag. The context is only built after the first gesture so
+// the browser never blocks it.
 
 export function createAudio() {
   return {
     ctx: null,
+    master: null,
     engine: null,
     engineGain: null,
-    skid: null,
-    skidGain: null,
-    enabled: false,
+    filter: null,
+    muted: false,
   };
 }
 
 export function ensureAudio(audio) {
-  if (audio.ctx || typeof window === 'undefined') return;
+  if (audio.ctx || typeof window === 'undefined') {
+    if (audio.ctx?.state === 'suspended') void audio.ctx.resume();
+    return;
+  }
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = new AC();
-    audio.ctx = ctx;
-    const gain = ctx.createGain();
-    gain.gain.value = 0.0;
-    gain.connect(ctx.destination);
-    const osc1 = ctx.createOscillator();
-    osc1.type = 'sawtooth';
-    osc1.frequency.value = 60;
-    const osc2 = ctx.createOscillator();
-    osc2.type = 'square';
-    osc2.frequency.value = 90;
+    const master = ctx.createGain();
+    master.gain.value = audio.muted ? 0 : 0.42;
+    master.connect(ctx.destination);
+
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 420;
-    osc1.connect(filter);
-    osc2.connect(filter);
-    filter.connect(gain);
-    osc1.start();
-    osc2.start();
-    audio.engine = [osc1, osc2];
-    audio.engineGain = gain;
-    // Skid: looped white noise through a band-pass, gain 0 until drifting.
-    const len = ctx.sampleRate * 1;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
-    noise.loop = true;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 900;
-    bp.Q.value = 0.8;
-    const ng = ctx.createGain();
-    ng.gain.value = 0;
-    noise.connect(bp);
-    bp.connect(ng);
-    ng.connect(ctx.destination);
-    noise.start();
-    audio.skid = noise;
-    audio.skidGain = ng;
-    audio.enabled = true;
+    filter.frequency.value = 460;
+    filter.Q.value = 0.7;
+    const engineGain = ctx.createGain();
+    engineGain.gain.value = 0;
+    filter.connect(engineGain);
+    engineGain.connect(master);
+
+    const low = ctx.createOscillator();
+    low.type = 'sawtooth';
+    low.frequency.value = 58;
+    const high = ctx.createOscillator();
+    high.type = 'square';
+    high.frequency.value = 87;
+    const highGain = ctx.createGain();
+    highGain.gain.value = 0.22;
+    low.connect(filter);
+    high.connect(highGain);
+    highGain.connect(filter);
+    low.start();
+    high.start();
+
+    audio.ctx = ctx;
+    audio.master = master;
+    audio.engine = [low, high];
+    audio.engineGain = engineGain;
+    audio.filter = filter;
+    if (ctx.state === 'suspended') void ctx.resume();
   } catch {
     audio.ctx = null;
   }
 }
 
-function blip(audio, freq, seconds, type = 'sine', vol = 0.12) {
-  if (!audio.ctx) return;
-  const t = audio.ctx.currentTime;
-  const osc = audio.ctx.createOscillator();
-  const g = audio.ctx.createGain();
-  osc.type = type;
-  osc.frequency.value = freq;
-  g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + seconds);
-  osc.connect(g);
-  g.connect(audio.ctx.destination);
-  osc.start(t);
-  osc.stop(t + seconds);
+export function toggleMute(audio) {
+  audio.muted = !audio.muted;
+  if (audio.master && audio.ctx) {
+    audio.master.gain.setTargetAtTime(audio.muted ? 0 : 0.42, audio.ctx.currentTime, 0.04);
+  }
+  return audio.muted;
 }
 
-// Called every frame with the live race state.
-export function updateAudio(audio, state) {
+function blip(audio, freq, seconds, type = 'sine', vol = 0.1, delay = 0) {
   if (!audio.ctx) return;
-  if (audio.ctx.state === 'suspended') void audio.ctx.resume();
-  const speedKmh = (state.speed || 0) * 3.6;
-  const racing = state.screen === 'race' || state.screen === 'countdown';
-  if (audio.engineGain) {
-    audio.engineGain.gain.value = racing ? 0.035 + Math.min(0.05, speedKmh / 6000) : 0;
-    const f = 55 + speedKmh * 0.9 + (state.nitroActive > 0 ? 60 : 0);
-    audio.engine[0].frequency.value = f;
-    audio.engine[1].frequency.value = f * 1.5;
-  }
-  if (audio.skidGain) {
-    audio.skidGain.gain.value = state.drifting ? 0.05 : 0;
+  const ctx = audio.ctx;
+  const t = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  osc.connect(g);
+  g.connect(audio.master || ctx.destination);
+  osc.start(t);
+  osc.stop(t + seconds + 0.02);
+}
+
+// Called every frame with the live race. `active` is false on menus.
+export function updateAudio(audio, race, active = true) {
+  if (!audio.ctx || !race) return;
+  const kmh = Math.hypot(race.player.speed, race.player.lat) * 3.6 / 0.62;
+  if (audio.engineGain && audio.engine) {
+    const target = active && !race.finished ? 0.03 + Math.min(0.035, kmh / 7000) : 0;
+    audio.engineGain.gain.setTargetAtTime(target, audio.ctx.currentTime, 0.08);
+    const f = 52 + kmh * 0.52 + (race.player.nitroActive ? 34 : 0);
+    audio.engine[0].frequency.setTargetAtTime(f, audio.ctx.currentTime, 0.06);
+    audio.engine[1].frequency.setTargetAtTime(f * 1.5, audio.ctx.currentTime, 0.06);
+    if (audio.filter) {
+      audio.filter.frequency.setTargetAtTime(380 + kmh * 1.4, audio.ctx.currentTime, 0.1);
+    }
   }
 }
 
 export function playEventSound(audio, event) {
   if (!audio.ctx) return;
-  if (event.type === 'lights-out') blip(audio, 880, 0.25, 'square', 0.1);
-  else if (event.type === 'nitro') blip(audio, 220, 0.4, 'sawtooth', 0.12);
-  else if (event.type === 'scrape') blip(audio, 140, 0.15, 'sawtooth', 0.1);
-  else if (event.type === 'overtake') { blip(audio, 660, 0.12); setTimeout(() => blip(audio, 990, 0.18), 90); }
-  else if (event.type === 'finish') { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => blip(audio, f, 0.3), i * 120)); }
-  else if (event.type === 'spin') blip(audio, 90, 0.5, 'sawtooth', 0.12);
+  if (event.type === 'gate') {
+    const n = event.gate || 1;
+    blip(audio, 520 + n * 92, 0.12, 'triangle', 0.1);
+    blip(audio, 780 + n * 92, 0.16, 'sine', 0.06, 0.05);
+  } else if (event.type === 'charge') {
+    blip(audio, 1180, 0.2, 'sine', 0.08);
+    blip(audio, 1560, 0.22, 'sine', 0.05, 0.08);
+  } else if (event.type === 'bank') {
+    [523, 659, 784, 1047].forEach((f, i) => blip(audio, f, 0.3, 'triangle', 0.1, i * 0.09));
+  } else if (event.type === 'miss') {
+    blip(audio, 150, 0.3, 'sawtooth', 0.11);
+    blip(audio, 98, 0.4, 'square', 0.06, 0.05);
+  } else if (event.type === 'finish') {
+    [392, 523, 659, 784, 1047].forEach((f, i) => blip(audio, f, 0.42, 'triangle', 0.11, i * 0.13));
+  } else if (event.type === 'nitro') {
+    blip(audio, 240, 0.35, 'sawtooth', 0.08);
+  }
 }

@@ -1,1 +1,41 @@
-{"checks":{"authorship":{"detail":"r3 changes (game/src/render.js, game/src/shots.js, game/index.html) written fresh in this session via write/edit calls; main.ts 154 lines, sha256 7028711a31e44bd283feeb3b41098713670271e05f2d6bcbaf4932af2dcdd88e, differs from kit starter main.ts (a49a31dd51632fd11417659de17355afb52473c166ec58c2e3d4ce955aadf14e); no other entry repo read","status":"PASS"},"dossier":{"detail":"run-gate.py --entry main.ts --cmd 'node {entry}': RUN-GATE PASS as user nobody, read-only cwd copy — dossier.json 758088 bytes, mode 0644, sha256 6752693bc1014922; second nobody run byte-identical (same sha)","status":"PASS"},"game_files":{"detail":"game/ has 11 files, 803484 bytes (limit 48 MiB); index.html 13371 bytes (limit 1 MiB); 0 symlinks; repo total 26 tracked files","status":"PASS"},"hud":{"detail":"cover shows LAP 2/3 top-center, P2 top-left with VEX/JUNO gaps, sector strip S1 33.6 · S2 34.3 · S3 15.6 GHOST −0.2s, speed 247 dial bottom-right with NITRO 2/TYRES 78% bars, minimap top-right with RAIN note, season line LANTERN CUP · EVENT 1/5; cars screen shows 5 event chips with minimaps + 3 car cards + 3 perk chips, all three cars visible below; finish shows VICTORY! + confetti + ledger 8640 + championship table + THREE CARS crossing the line under a physical gantry arch (truss beam, checkered strips, gold festoon lamps, flags, thick posts) with the proof panels docked to the sides","status":"PASS"},"no_network":{"detail":"own source (game/src, game/index.html) has no http://, https://, eval, new Function, or document.cookie; the only http(s) strings in game/ are inert text inside vendored game/vendor/three.min.js (w3.org xmlns, threejs.org docs link in a deprecation warning), never fetched","status":"PASS"},"references":{"detail":"all references in game/ are local files or data: URIs; the import map points to ./vendor/three.min.js; no network fetch at runtime","status":"PASS"},"screenshots":{"detail":"4 live-canvas JPEGs, 1280x800 each: 01-cover.jpg 105453 B, 02-cars.jpg 141769 B, 03-finish.jpg 123588 B, 04-lightsout.jpg 93758 B (all <=256 KiB); cover + lightsout reproduce at near-identical sizes across re-shoots","status":"PASS"},"sim":{"detail":"node sim.mjs: SIM: ALL CHECKS PASSED — steer/throttle/brake/drift/draft/nitro/pit/pause/restart, lap 1 to finish, rival state machine (VEX DEFEND/BLOCK/PIT), finish time 4:12.860, score ledger 8640; §12: sectors sum to best lap 1:23.410, ghost −224ms staged vs −200 target, all 5 events finish, TT solo 1 lap, cup doubles the win to 10000","status":"PASS"}},"competition":"best-racing-game-20261202-2000","entry":"EMBERLINE GP","kit_build":"401d02b500c5","kit_bundle_sha256":"761a23c93f9c9782655bfe9e1dc049786b799a4e81f1730a0996a0992070605e","kit_level":94}
+{
+  "checks": {
+    "authorship": {
+      "detail": "MOONWHARF game source written fresh in this session: 10 ES modules under game/src, game/style.css and game/index.html, plus the Node-only hand-in main.ts (199 lines, sha256 d43ed4ab6c9a6caa4e636d7403fb9187d500ec8b3021a78e5db0c7411fc51492) and sim.mjs. The final main.ts change makes out/game authoritative by removing the previous tree before copying; this caught and dropped a stale 695 KB vendor/three.min.js left by the old overlay build. vendor/makefun-game.ts is vendored and unedited.",
+      "status": "PASS"
+    },
+    "dossier": {
+      "detail": "MAKEFUN_OUTPUT_DIR=out node main.ts exit 0: dossier.json 986,386 bytes, sha256 c0f973570867bbdc, raw text 158,351 bytes (cap 163,840), 4 images (cap 4), game tree 12 files / 157,512 bytes (cap 993 entries / 50,331,648 bytes), index.html 1,123 bytes. The run copies game/ and shots/, spawns no process and opens no browser. main.ts chmods 0644; this Windows checkout reports mode 0666 because it has no POSIX mode bits, so 0644 was not observable locally.",
+      "status": "PASS"
+    },
+    "game_files": {
+      "detail": "game/ has 12 files and 1 directory, 157,512 bytes total (limit 48 MiB); index.html 1,123 bytes (limit 1 MiB); 0 symlinks; 10 JS modules under game/src plus style.css and index.html. out/game was rebuilt from scratch and contains no vendor/ tree.",
+      "status": "PASS"
+    },
+    "hud": {
+      "detail": "Cover: MOONWHARF / GATE CHAIN NIGHTS, round 4 of 8, gate ladder 1+2+3+4+5+6 = 21,000 with a 24,000 bank on the line, P1/12 live tower, lap 3/3 final straight, chain 6 gates, ghost -0.340, best lap 1:18.442. Garage: tuning bars with next-level prices, parts, three contracts and the 18,400 CR balance. Finish: CHEQUERED FLAG, P1 HALYARD #33, 4:02.318, best 1:18.442, top 291 km/h, sectors 0:24.818 / 0:26.704 / 0:26.920, ghost 1:18.782, race ledger 18 gates / 69,000 + purse 15,000 + contracts 13,500 = 97,500 winnings and 115,900 CR balance, 12-driver result and championship led by HALYARD on 99 pts, feat MOONLIT THREAD. Chain frame: lap 2/3, P2/12, gate 5/6 with 16,000 CR and 1.6 / 2.45 slipstream, gate 6 34 m ahead, live tower with DEFENDING / AGGRESSIVE / DRAFTING / CHASING, speedo 258 km/h.",
+      "status": "PASS"
+    },
+    "no_network": {
+      "detail": "Own source (game/src and game/index.html) contains no http://, https://, eval, new Function or document.cookie; a repository-wide search found no network or external CDN references in the game. The game loads only ./style.css and ./src/main.js, and the modules import only sibling .js files.",
+      "status": "PASS"
+    },
+    "references": {
+      "detail": "Every runtime reference is a local file or data: URI: stylesheet ./style.css, module ./src/main.js, sibling ES module imports, and canvas-drawn art and type. No remote fonts, images, scripts or fetch calls; no import map.",
+      "status": "PASS"
+    },
+    "screenshots": {
+      "detail": "4 live-canvas JPEGs at exactly 1280x800, all <=256 KiB and all from the same 18,400 CR canonical save: 01-cover.jpg 145,968 B, 02-garage.jpg 140,952 B, 03-finish.jpg 169,846 B, 04-chain.jpg 157,505 B. Captured through Chrome over CDP from the live game, not Pillow. Final in-game review found no JS exceptions; the only console blemish was a 404 for /favicon.ico.",
+      "status": "PASS"
+    },
+    "sim": {
+      "detail": "node sim.mjs: MOONWHARF proof — 90 checks passed. Covers save/economy/parts prices, gate arithmetic 1..6 = 21,000 and 22,000/23,000/24,000 charged banks, canonical 4:02.318 with 69,000 banked + 15,000 purse + 13,500 contracts = 97,500 winnings and 115,900 balance, sector sum 78,442 with ghost -340 ms, all four staged shots and 12-row towers, and a full autopilot race: 2:38.849 P1, 64,000 banked, 92,500 won, best lap 0:52.166.",
+      "status": "PASS"
+    }
+  },
+  "competition": "best-racing-game-20261202-2000",
+  "entry": "MOONWHARF — GATE CHAIN NIGHTS",
+  "kit_build": "401d02b500c5",
+  "kit_bundle_sha256": "761a23c93f9c9782655bfe9e1dc049786b799a4e81f1730a0996a0992070605e",
+  "kit_level": 94
+}

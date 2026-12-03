@@ -1,162 +1,260 @@
-// The four screenshots, staged from the same save state. A shot is a frozen
-// race: the cover is lap 2 mid-drift, the finish is the proof, the start is
-// the lights. Every number comes from config.js — nothing is invented here.
+// The four screenshot frames, staged from the same canonical save the game
+// boots from. A shot is a frozen race, not a mock-up: the renderer draws the
+// real track, the HUD reads the real race object, and the finish ledger is
+// assembled from RACE_BANKS / FINISH_STATE so config, sim and picture agree.
 
-import { CARS, FINISH_STATE, LEDGER, MECHANICS, SAVE_STATE, SCORE_TOTAL, TRACK, formatTime } from './config.js';
-import { cornerMidS } from './track.js';
-import { createRace, sOf } from './world.js';
-import { cornerAt } from './track.js';
+import {
+  SAVE_STATE, FINISH_STATE, RACE_BANKS, BEST_LAP_MS, GHOST_LAP_MS,
+  SECTOR_BEST, chainBank,
+} from './config.js';
+import {
+  createRace, placePlayer, placeRival, setChain, setLap, setSplits, speedOfKmh,
+} from './world.js';
 
-function baseRace(carId = 'ember') {
-  const state = createRace(carId);
-  state.screen = 'race';
-  state.lap = SAVE_STATE.lap;
-  state.position = SAVE_STATE.position;
-  state.prevPosition = SAVE_STATE.position;
-  state.speed = SAVE_STATE.speedKmh / 3.6;
-  state.time = SAVE_STATE.raceTimeMs / 1000;
-  state.lapStart = 0;
-  state.lapTimes = [86240];
-  state.nitro = SAVE_STATE.nitro;
-  state.tyres = SAVE_STATE.tyresPct;
-  state.bestLapMs = SAVE_STATE.bestLapMs;
-  state.rainInLaps = SAVE_STATE.rainInLaps;
-  state.ghostMs = SAVE_STATE.ghostMs;
-  state.sectorIndex = SAVE_STATE.sectorIndex;
-  state.sectorTimes = [];
-  state.message = '';
-  state.messageTimer = 0;
-  return state;
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
+function rival(race, id) {
+  const r = race.rivals.find((x) => x.id === id);
+  if (!r) throw new Error(`no rival ${id}`);
+  return r;
 }
 
-function placeField(state, playerProg) {
-  // VEX gapAheadS ahead, JUNO gapBehindS behind, the rest spread down the lap.
-  const speed = SAVE_STATE.speedKmh / 3.6;
-  const gaps = { vex: SAVE_STATE.gapAheadS * speed, juno: -SAVE_STATE.gapBehindS * speed, kato: -1.1 * speed, mira: -2.4 * speed, sol: -4.2 * speed, rex: -6.8 * speed, nina: -9.5 * speed };
-  for (const r of state.rivals) {
-    r.prog = playerProg + (gaps[r.id] ?? -3 * speed);
-    r.speed = speed * (r.id === 'vex' ? 1.0 : 0.98);
-    r.d = r.id === 'vex' ? -3.2 : (r.id === 'juno' ? 2.2 : (Math.abs(r.prog) % 5) - 2);
-    r.state = 'DEFEND';
+function parkBehind(race, playerS, list) {
+  for (const [id, back, lane, state] of list) {
+    const r = rival(race, id);
+    placeRival(race, r, playerS - back, lane);
+    r.speed = speedOfKmh(250 + (back % 7));
+    r.state = state;
   }
 }
 
-function placeFinishField(state, playerProg) {
-  // The finish: the player won, so every rival is BEHIND by their finish
-  // gap in seconds, at the rolling-past-the-line speed. (placeField's
-  // cover gaps put VEX ahead — that made the standings table read VEX P1.)
-  // r3: VEX and JUNO are pulled closer for the frame — the camera sits
-  // 30 m behind the player, so the true gaps (VEX +0.9 s, JUNO +1.8 s =
-  // 24 m and 48 m back) would put both rivals behind the camera and the
-  // finish shot would show no car at all, which is exactly what the r2
-  // gate lost on. The finish screen prints no gap number, so nothing on
-  // screen contradicts the tighter staging; the championship table is
-  // points, not gaps. The three lead cars cross the line in sequence,
-  // staggered across the lanes: EMBER centre, VEX left, JUNO right.
-  const speed = 96 / 3.6;
-  const gaps = { vex: 10, juno: 15, kato: 40, mira: 48, sol: 58, rex: 70, nina: 84 };
-  const lanes = { vex: -3.2, juno: 3.0, kato: -2.0, mira: 2.4, sol: -3.6, rex: 1.8, nina: -1.2 };
-  for (const r of state.rivals) {
-    r.prog = playerProg - (gaps[r.id] ?? 30);
-    r.speed = speed * 0.98;
-    r.d = lanes[r.id] ?? ((Math.abs(r.prog) % 5) - 2);
-    r.state = 'DEFEND';
-  }
+function finishLedger(save = SAVE_STATE) {
+  const banks = RACE_BANKS.map((b) => ({ ...b }));
+  const gateCredits = banks.reduce((sum, b) => sum + b.credits, 0);
+  const winnings = gateCredits + FINISH_STATE.purse + FINISH_STATE.contractCredits;
+  return {
+    ...clone(FINISH_STATE),
+    banks,
+    gateCredits,
+    winnings,
+    balance: save.credits + winnings,
+    startCredits: save.credits,
+  };
 }
 
-export function stageShot(kind, seed = 1) {
+export function stageShot(kind, save = SAVE_STATE) {
+  save = clone(save);
+
   if (kind === 'cover') {
-    const state = baseRace('ember');
-    const hairpinMid = cornerMidS('hairpin');
-    state.prog = TRACK.lengthM * (SAVE_STATE.lap - 1) + hairpinMid - 30;
-    state.d = -2.2;
-    state.drifting = true;
-    state.driftPts = 120;
-    state.driftAngle = 0.42;
-    state.driftClean = true;
-    state.cornerId = 'hairpin';
-    state.headline = 'DRIFT! +120';
-    state.headlineTimer = 99;
-    placeField(state, state.prog);
-    state._ahead = { name: 'VEX', gapM: SAVE_STATE.gapAheadS * (SAVE_STATE.speedKmh / 3.6) };
-    state._behind = { name: 'JUNO', gapM: SAVE_STATE.gapBehindS * (SAVE_STATE.speedKmh / 3.6) };
-    state._corner = cornerAt(sOf(state.prog));
-    state.raining = false;
-    // A drift already in progress: smoke hanging behind the car.
-    state.events = Array.from({ length: 10 }, () => ({ type: 'drift-smoke' }));
-    return { state, view: 'race', screen: 'race' };
+    const race = createRace({ save });
+    const L = race.track.length;
+    setLap(race, 3);
+    setSplits(race, [...SECTOR_BEST]);
+    setChain(race, 6, 3, 6);
+    race.position = 1;
+    race.time = 236400;
+    race.lapTime = 71400;
+    race.lapStart = 0;
+    race.bestLapMs = BEST_LAP_MS;
+    race.ghostDelta = GHOST_LAP_MS - BEST_LAP_MS;
+    race.topSpeed = 291;
+    race.nextCharged = true;
+    race.message = null;
+    race.bankPreview = chainBank(6, 3);
+    placePlayer(race, L - 96, -2.5, 264);
+
+    // The whole field is staged behind the player on the run to the gantry.
+    const field = [
+      ['mercy', 16, 4.4, 'CHASING'],
+      ['krait', 28, -4.6, 'DEFENDING'],
+      ['drake', 41, 2.2, 'AGGRESSIVE'],
+      ['brine', 55, -2.8, 'CHASING'],
+      ['tamsin', 70, 5.0, 'DEFENDING'],
+      ['osprey', 86, -5.0, 'DRAFTING'],
+      ['hollis', 104, 1.4, 'CHASING'],
+      ['sable', 123, -3.8, 'AGGRESSIVE'],
+      ['meridian', 143, 4.2, 'CHASING'],
+      ['lowry', 165, -2.0, 'DRAFTING'],
+      ['wick', 188, 2.8, 'DEFENDING'],
+    ];
+    for (const [id, back, lane, state] of field) {
+      const r = rival(race, id);
+      placeRival(race, r, L - 96 - back, lane);
+      r.speed = speedOfKmh(248 + (back % 6));
+      r.state = state;
+    }
+
+    return {
+      kind,
+      race,
+      screen: 'cover',
+      camera: { anchorX: 0.58, anchorY: 0.7, northUp: true, zoom: 1.25 },
+      confetti: 0,
+      t: 236.4,
+    };
   }
-  if (kind === 'cars') {
-    const state = baseRace('ember');
-    state.screen = 'cars';
-    state._corner = null;
-    state._ahead = null;
-    state._behind = null;
-    state.raining = false;
-    return { state, view: 'cars', screen: 'cars' };
+
+  if (kind === 'garage') {
+    const race = createRace({ save });
+    const L = race.track.length;
+    setLap(race, 1);
+    race.position = 1;
+    race.time = 8600;
+    race.message = null;
+    placePlayer(race, L - 62, 0.5, 0);
+
+    const field = [
+      ['mercy', 18, -4.0, 'DEFENDING'],
+      ['krait', 32, 4.0, 'CHASING'],
+      ['drake', 48, -2.6, 'AGGRESSIVE'],
+      ['brine', 66, 2.8, 'CHASING'],
+      ['tamsin', 86, -5.0, 'DEFENDING'],
+      ['osprey', 108, 4.6, 'DRAFTING'],
+      ['hollis', 132, -1.8, 'CHASING'],
+      ['sable', 158, 3.2, 'AGGRESSIVE'],
+      ['meridian', 186, -3.4, 'CHASING'],
+      ['lowry', 216, 1.2, 'DRAFTING'],
+      ['wick', 248, -0.6, 'DEFENDING'],
+    ];
+    for (const [id, back, lane, state] of field) {
+      const r = rival(race, id);
+      placeRival(race, r, L - 62 - back, lane);
+      r.speed = 0;
+      r.state = state;
+    }
+    return {
+      kind,
+      race,
+      screen: 'garage',
+      camera: { anchorX: 0.3, anchorY: 0.86, northUp: true, zoom: 1.6 },
+      confetti: 0,
+      t: 8.6,
+    };
   }
+
   if (kind === 'finish') {
-    const state = baseRace('ember');
-    state.screen = 'finish';
-    state.finished = true;
-    state.lap = 3;
-    state.position = 1;
-    state.prevPosition = 1;
-    // 4 m short of the checkered line, foot off — the line is on the
-    // road just ahead of the car, the confetti is over it, and the rain
-    // that was forecast has arrived. The car is crossing the line in this
-    // frame, not past it and out of it.
-    state.prog = TRACK.lengthM * 3 - 4;
-    state.speed = 96 / 3.6; // rolling past the line, foot off
-    state.d = 0;
-    state.drifting = false;
-    state.raining = true;
-    state.raceTimeMs = FINISH_STATE.raceTimeMs;
-    state.time = FINISH_STATE.raceTimeMs / 1000;
-    state.lapTimes = [...FINISH_STATE.lapTimesMs];
-    state.bestLapMs = FINISH_STATE.bestLapMs;
-    state.topSpeedKmh = FINISH_STATE.topSpeedKmh;
-    state.overtakes = FINISH_STATE.overtakes;
-    state.drafts = FINISH_STATE.drafts;
-    state.cleanSectors = FINISH_STATE.cleanSectors;
-    state.driftPts = FINISH_STATE.driftPoints;
-    state.scoreLines = LEDGER.map((l) => ({ ...l }));
-    state.scoreTotal = SCORE_TOTAL;
-    state.nitro = 0;
-    state.tyres = 61;
-    state.headline = 'FINISH — P1';
-    state.headlineTimer = 0; // the finish panel carries the headline
-    placeFinishField(state, state.prog);
-    state._ahead = null;
-    state._behind = { name: 'VEX', gapM: 0.9 * (96 / 3.6) };
-    state._corner = cornerAt(sOf(state.prog));
-    state.events = [];
-    return { state, view: 'race', screen: 'finish' };
+    const race = createRace({ save });
+    const L = race.track.length;
+    setLap(race, 3);
+    setChain(race, 0, 0, 0);
+    race.position = 1;
+    race.finished = true;
+    race.time = FINISH_STATE.raceTimeMs;
+    race.bestLapMs = BEST_LAP_MS;
+    race.topSpeed = FINISH_STATE.topSpeed;
+    race.message = null;
+    placePlayer(race, L - 13, -1.4, 148);
+
+    const field = [
+      ['krait', 9, 4.0, 'CHASING'],
+      ['mercy', 18, -4.4, 'AGGRESSIVE'],
+      ['drake', 31, 2.6, 'CHASING'],
+      ['brine', 46, -2.2, 'DEFENDING'],
+      ['tamsin', 62, 5.0, 'CHASING'],
+      ['osprey', 78, -5.2, 'DRAFTING'],
+      ['hollis', 96, 1.8, 'CHASING'],
+      ['sable', 114, -3.4, 'DEFENDING'],
+      ['meridian', 134, 4.4, 'CHASING'],
+      ['lowry', 156, -1.0, 'DRAFTING'],
+      ['wick', 180, 3.0, 'CHASING'],
+    ];
+    for (const [id, back, lane, state] of field) {
+      const r = rival(race, id);
+      placeRival(race, r, L - 13 - back, lane);
+      r.speed = speedOfKmh(142 - back * 0.04);
+      r.state = state;
+    }
+
+    return {
+      kind,
+      race,
+      screen: 'finish',
+      camera: { anchorX: 0.64, anchorY: 0.78, northUp: true, zoom: 1 },
+      confetti: 1,
+      t: FINISH_STATE.raceTimeMs / 1000,
+      ledger: finishLedger(save),
+    };
   }
-  if (kind === 'lightsout') {
-    const state = createRace('ember');
-    state.screen = 'countdown';
-    state.lights = 3;
-    state.lightTimer = 2.2;
-    state.headline = 'LIGHTS OUT!';
-    state.headlineTimer = 99;
-    state.rainInLaps = 1;
-    state.raining = false;
-    state._ahead = { name: 'VEX', gapM: 8 };
-    state._behind = null;
-    state._corner = cornerAt(0);
-    state.events = [];
-    return { state, view: 'lightsout', screen: 'countdown' };
+
+  if (kind === 'chain') {
+    const race = createRace({ save });
+    const gate = race.track.gates[5];
+    setLap(race, 2);
+    setSplits(race, [24920, 26810]);
+    setChain(race, 5, 1, 5);
+    race.position = 2;
+    race.time = 151200;
+    race.lapTime = 73100;
+    race.lapStart = 0;
+    race.bestLapMs = BEST_LAP_MS;
+    race.ghostDelta = -180;
+    race.topSpeed = 289;
+    race.message = null;
+    race.nextCharged = false;
+    race.draft = { active: true, timer: 1.6, target: 'KRAIT' };
+    placePlayer(race, gate.s - 34, gate.lane, 258);
+
+    // KRAIT sits just up the road as the slipstream target; the rest of the
+    // field trails the player so the tower reads P2 and the pack reads close.
+    const field = [
+      ['krait', 24, 3.0, 'DRAFTING'],
+      ['mercy', -14, -4.4, 'AGGRESSIVE'],
+      ['drake', -32, 4.2, 'DEFENDING'],
+      ['brine', -52, -2.4, 'CHASING'],
+      ['tamsin', -74, 5.0, 'CHASING'],
+      ['osprey', -98, -4.8, 'DEFENDING'],
+      ['hollis', -124, 2.0, 'AGGRESSIVE'],
+      ['sable', -152, -3.6, 'CHASING'],
+      ['meridian', -182, 4.6, 'DRAFTING'],
+      ['lowry', -214, -2.0, 'CHASING'],
+      ['wick', -248, 1.2, 'DEFENDING'],
+    ];
+    for (const [id, offset, lane, state] of field) {
+      const r = rival(race, id);
+      placeRival(race, r, gate.s - 34 + offset, lane);
+      r.speed = speedOfKmh(id === 'krait' ? 263 : 254);
+      r.state = state;
+    }
+
+    return {
+      kind,
+      race,
+      screen: 'race',
+      camera: { anchorX: 0.28, anchorY: 0.62, northUp: true, zoom: 1.9 },
+      confetti: 0,
+      t: 151.2,
+    };
   }
+
   throw new Error(`unknown shot: ${kind}`);
 }
 
 export function shotInfo(kind) {
-  if (kind === 'cover') return { name: '01-cover.jpg', title: 'Lap 2 — drifting the hairpin behind VEX, ghost −0.2s' };
-  if (kind === 'cars') return { name: '02-cars.jpg', title: 'Pick your race, car and perk — 5 events, 3 cars, 3 perks' };
-  if (kind === 'finish') return { name: '03-finish.jpg', title: 'VICTORY P1 in the rain — ledger 8,640, championship table' };
-  if (kind === 'lightsout') return { name: '04-lightsout.jpg', title: 'Lights out — eight cars off the line' };
+  if (kind === 'cover') {
+    return {
+      name: '01-cover.jpg',
+      title: 'The cover — final straight, chain ×6, 24,000 credits on the line',
+    };
+  }
+  if (kind === 'garage') {
+    return {
+      name: '02-garage.jpg',
+      title: 'The garage — one save, tuning levels, parts and three contracts',
+    };
+  }
+  if (kind === 'finish') {
+    return {
+      name: '03-finish.jpg',
+      title: 'Chequered flag — P1, 69,000 banked, 97,500 won, 115,900 balance',
+    };
+  }
+  if (kind === 'chain') {
+    return {
+      name: '04-chain.jpg',
+      title: 'Gate chain — five threaded, the sixth lit, slipstream charging',
+    };
+  }
   return { name: 'shot.jpg', title: kind };
 }
 
-export { CARS, MECHANICS, formatTime };
+export { finishLedger };

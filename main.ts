@@ -1,12 +1,14 @@
-// EMBERLINE GP — the hand-in program (Node 22, standard library only).
-// It copies this folder's game/ and screenshots/ beside it into the output
-// directory and writes output/dossier.json, the summary the judge reads,
-// using the vendored make.fun library. Run it locally with
+// MOONWHARF — GATE CHAIN NIGHTS: the hand-in program (Node 22+, standard
+// library only). It copies the playable game/ and the four pre-rendered
+// shots/ into the output directory — the shots land as screenshots/, the
+// first by name the cover — and writes dossier.json with the vendored
+// make.fun library. It never starts a browser and makes no network requests.
+//
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-// (outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output).
-// Every write lands with mode 0644 set explicitly: writeFileSync's mode is
-// still masked by the umask, so a chmod after the write is what makes the
-// grader's read-only check pass.
+//
+// Outside the grader MAKEFUN_OUTPUT_DIR stands in for /output. Every write is
+// chmodded 0644 explicitly: writeFileSync's mode is masked by the umask, and
+// the grader reads the hand-in read-only.
 
 import {
   chmodSync,
@@ -16,10 +18,13 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
-  readdirSync,
   readSync,
+  readdirSync,
+  rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -34,17 +39,14 @@ import {
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const shotsIn = join(here, 'shots');
+const gameIn = join(here, 'game');
+const shotsOut = join(out, 'screenshots');
+const gameOut = join(out, 'game');
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-}
-
-// The scorer's caps for this competition: text is capped, and the rest
-// refuse an entry the scorer would refuse (more than 4 screenshots or one
-// over 256 KiB; game/ over 993 entries or 48 MiB; a path over 1000 bytes).
+// The scorer's caps for this competition. buildDossier refuses an entry the
+// scorer would refuse: more than four screenshots or one over 256 KiB,
+// game/ over 993 entries or 48 MiB, or a path over 1000 bytes.
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -53,22 +55,65 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
-const dossierPath = join(out, 'dossier.json');
-try {
-  const bytes = buildDossier(out, caps);
-  writeFileSync(dossierPath, bytes);
-  chmodSync(dossierPath, 0o644);
-} catch (err) {
-  if (!(err instanceof DossierError)) throw err;
-  console.error(`main.ts: no dossier.json written: ${err.message}`);
-  for (const line of listRefusals(out, caps)) console.error(`  ${line}`);
+if (!existsSync(join(gameIn, 'index.html'))) {
+  console.error('main.ts: game/index.html is missing; nothing to hand in.');
   process.exitCode = 1;
+} else {
+  build();
+}
+
+function build(): void {
+  if (!existsSync(shotsIn)) {
+    console.error('main.ts: shots/ is missing; the four screenshots must exist.');
+    process.exitCode = 1;
+    return;
+  }
+
+  const shots = readdirSync(shotsIn)
+    .filter((name) => /^[A-Za-z0-9_][A-Za-z0-9._-]*\.(?:jpe?g|png)$/i.test(name))
+    .sort();
+  if (shots.length !== 4) {
+    console.error(`main.ts: shots/ holds ${shots.length} images, expected exactly 4.`);
+    process.exitCode = 1;
+    return;
+  }
+
+  mkdirSync(out, { recursive: true });
+
+  // Replace the game tree instead of overlaying it. cpSync leaves files that
+  // no longer exist in game/ behind, and buildDossier would then scan and
+  // ship a stale tree (a deleted asset, a renamed module) from the last run.
+  if (existsSync(gameOut)) rmSync(gameOut, { recursive: true, force: true });
+  cpSync(gameIn, gameOut, { recursive: true, force: true });
+
+  // Replace the generated screenshots directory so a rename cannot leave an
+  // old set beside the new one.
+  if (existsSync(shotsOut)) rmSync(shotsOut, { recursive: true, force: true });
+  mkdirSync(shotsOut, { recursive: true });
+  for (const name of shots) cpSync(join(shotsIn, name), join(shotsOut, name), { force: true });
+
+  const dossierPath = join(out, 'dossier.json');
+  try {
+    const bytes = buildDossier(out, caps);
+    writeFileSync(dossierPath, bytes);
+    chmodSync(dossierPath, 0o644);
+    const sha = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
+    const shotNote = shots.map((name) => `${name} ${statSync(join(shotsOut, name)).size} B`).join(', ');
+    console.log(`main.ts: game/ copied to ${gameOut}`);
+    console.log(`main.ts: ${shots.length} shots -> ${shotsOut} (${shotNote})`);
+    console.log(`main.ts: dossier.json ${bytes.length} bytes sha256:${sha} -> ${dossierPath}`);
+  } catch (err) {
+    if (!(err instanceof DossierError)) throw err;
+    console.error(`main.ts: no dossier.json written: ${err.message}`);
+    for (const line of listRefusals(out)) console.error(`  ${line}`);
+    process.exitCode = 1;
+  }
 }
 
 // A plain walk of game/ + screenshots/ under the same caps, so a local run
-// names every refusal instead of only the first one buildDossier stops at.
-// It reads directory listings and the first 8 bytes of each screenshot.
-function listRefusals(dir: string, caps: DossierCaps): string[] {
+// names every refusal instead of only the first buildDossier stops at. It
+// reads directory listings and the first 8 bytes of each screenshot.
+function listRefusals(dir: string): string[] {
   const found: string[] = [];
   const gameDir = join(dir, 'game');
   const shotsDir = join(dir, 'screenshots');
