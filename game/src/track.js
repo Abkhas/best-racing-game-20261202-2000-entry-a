@@ -1,17 +1,18 @@
-// SUNSET COAST — the track as pure numbers. No THREE here: the sim, the
+// HARBOUR LOOP — the track as pure numbers. No THREE here: the sim, the
 // minimap and the 3D renderer all read the same samples, so a corner is the
 // same corner everywhere. Units are metres; the loop is scaled to exactly
-// 4200 m. Travel direction follows the control points in order.
+// 4600 m. Travel direction follows the control points in order.
 
 import { CORNERS, FINISH_STATE, SECTORS, TRACK } from './config.js';
 
-// Control points (x east, z south), in order of travel. The long straight
-// runs along the south edge by the sea; the hairpin bites at the east end;
-// S-curves weave through the middle; the kink cuts the north-west.
+// Control points (x east, z south), in order of travel. The Lighthouse
+// Straight runs along the south edge by the harbour water; Crane Gate bites
+// at the east end; the Container Snakes weave through the middle; the
+// Viaduct Kink sweeps the north-west back to the straight.
 const CONTROL = [
-  [-720, 300], [0, 300], [750, 300], [980, 180], [925, -10], [790, -240],
-  [600, -330], [350, -180], [100, -300], [-150, -160], [-350, -300],
-  [-650, -260], [-880, -60], [-1050, 100], [-950, 235],
+  [-680, 320], [0, 320], [700, 320], [900, 240], [980, 60], [900, -140],
+  [760, -210], [620, -280], [400, -190], [150, -270], [-80, -190],
+  [-320, -280], [-580, -220], [-830, -290], [-1020, -110], [-970, 130], [-830, 290],
 ];
 
 const SAMPLES = 840;
@@ -134,8 +135,8 @@ export function poseAt(s) {
   };
 }
 
-// Speed limit (m/s) from the corner table: the hairpin forces 68 km/h, the
-// S-curves 150, the kink 210, the straight 242 — with an 80 m braking blend
+// Speed limit (m/s) from the corner table: Crane Gate forces 68 km/h, the
+// Snakes 150, the Kink 210, the Straight 312 — with an 80 m braking blend
 // into each corner so late braking is a real decision, not a cliff.
 export function speedLimitMs(s) {
   const frac = wrapS(s) / TRACK.lengthM;
@@ -181,12 +182,13 @@ export function sectorAt(s) {
 }
 
 // Best-lap pace at an arc distance: the perfect-line floor (same model as
-// the sim's §10 floor — 5 m steps, hairpin drifted at limit × 1.7, capped
-// at 74.4 m/s) scaled so the whole lap is exactly the staged best lap,
-// 1:23.410. The ghost delta is (your lap time so far) − (this pace): a
-// negative number means you are ahead of the ghost. The sector bests in
-// config.js are this table read at the sector boundaries, so the splits,
-// the ghost and the best lap can never disagree.
+// the sim's §10 floor — 5 m steps, Crane Gate drifted at limit × 1.7, capped
+// at 87 m/s = 313 km/h, just above GALE's 312 top speed) scaled so the
+// whole lap is exactly the staged best lap, 1:16.240. The ghost delta is
+// (your lap time so far) − (this pace): a negative number means you are
+// ahead of the ghost. The sector bests in config.js are this table read at
+// the sector boundaries, so the splits, the ghost and the best lap can
+// never disagree.
 let paceTable = null;
 function buildPaceTable() {
   const step = 5;
@@ -196,8 +198,8 @@ function buildPaceTable() {
   for (let i = 0; i < n; i++) {
     const s = i * step;
     let v = speedLimitMs(s);
-    if (cornerAt(s).id === 'hairpin') v = Math.min(v * 1.7, 74.4);
-    v = Math.min(v, 74.4);
+    if (cornerAt(s).id === 'craneGate') v = Math.min(v * 1.7, 87);
+    v = Math.min(v, 87);
     const dt = step / v;
     floor += dt;
     cum.push(cum[i] + dt);
@@ -221,7 +223,9 @@ export function cornerMidS(id) {
   return ((c.from + c.to) / 2) * TRACK.lengthM;
 }
 
-// The tightest bend on the lap — should sit inside the hairpin range.
+// The tightest bend on the lap — the Snakes hold the sharpest per-metre
+// bend; Crane Gate is the slowest corner (the 180° reversal), which is
+// what the 68 km/h limit prices, not the curvature.
 export function tightestBendFrac() {
   let best = 0;
   let bestI = 0;

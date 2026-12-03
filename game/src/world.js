@@ -1,20 +1,23 @@
-// EMBERLINE GP — the race itself, as pure logic. No DOM, no THREE, no
+// TIDEWATER GP — the race itself, as pure logic. No DOM, no THREE, no
 // sound: the node sim imports this file and plays whole races, and the
 // browser renderer reads the same state. One step = one frame (1/60 s).
+// The skill loop is the chain: draft to build it, bank it to keep it —
+// an unbanked chain is lost on a scrape or a spin. The economy is
+// credits: the finish pays winnings + contract + feat into the balance.
 
-import { CARS, CHAMPIONSHIP_POINTS, EVENTS, MECHANICS, PERKS, RIVALS, SECTORS, TRACK } from './config.js';
+import { BALANCE_START, CARS, CHAMPIONSHIP_POINTS, CONTRACTS, EVENTS, FEATS, MECHANICS, PERKS, RIVALS, SECTORS, TRACK } from './config.js';
 import { bestPaceMsAt, poseAt, sectorAt, speedLimitMs, cornerAt } from './track.js';
 
 const KMH = 1 / 3.6;
 const ROAD_HALF = TRACK.roadHalfWidthM;
 
-export function createRace(carId = 'ember', opts = {}) {
-  const car = CARS[carId] ?? CARS.ember;
+export function createRace(carId = 'gale', opts = {}) {
+  const car = CARS[carId] ?? CARS.gale;
   const mode = EVENTS.find((e) => e.id === (opts.mode ?? 'gp')) ?? EVENTS[0];
   const perk = PERKS.find((p) => p.id === (opts.perk ?? 'turbo')) ?? PERKS[0];
   const rivals = mode.solo ? [] : RIVALS.map((r, i) => ({
     ...r,
-    prog: -i * 8, // grid: VEX on pole, the rest 8 m apart behind
+    prog: -i * 8, // grid: ORCA on pole, the rest 8 m apart behind
     d: (i % 2 === 0 ? -2.5 : 2.5),
     speed: 0,
     state: 'DEFEND',
@@ -29,8 +32,9 @@ export function createRace(carId = 'ember', opts = {}) {
     // Perk effects, applied once here so every later read is the real one.
     draftKmh: car.draftKmh + (perk.id === 'magnet' ? 6 : 0),
     tyreWearMult: perk.id === 'tyres' ? 0.5 : 1,
+    chainRateMult: perk.id === 'chain' ? 1.5 : 1,
     time: 0, // race clock, seconds (countdown excluded)
-    prog: -56, // player starts P8, 56 m behind the line
+    prog: -88, // player starts P12, 88 m behind the line
     d: 2.5,
     speed: 0,
     driftAngle: 0,
@@ -46,6 +50,17 @@ export function createRace(carId = 'ember', opts = {}) {
     drafts: 0,
     overtakes: 0,
     cleanSectors: 0,
+    // The chain: 0.0–8.0, built by drafting and clean drifting, banked
+    // with [B] for credits (+1 nitro at >= 4.0), lost on a scrape/spin.
+    chain: 0,
+    chainBankedCr: 0,
+    chainMaxSeen: 0,
+    chainLost: 0,
+    credits: BALANCE_START,
+    winnings: 0,
+    balanceAfter: BALANCE_START,
+    featUnlocked: '',
+    contractPaid: 0,
     lap: 1,
     lapStart: 0,
     lapTimes: [],
@@ -63,8 +78,8 @@ export function createRace(carId = 'ember', opts = {}) {
     lightTimer: 0,
     finished: false,
     raceTimeMs: 0,
-    position: 8,
-    prevPosition: 8,
+    position: 12,
+    prevPosition: 12,
     penaltyS: 0,
     message: '',
     messageTimer: 0,
@@ -118,6 +133,30 @@ function setHeadline(state, text, seconds = 1.6) {
   state.headlineTimer = seconds;
 }
 
+// The chain is lost, unbanked, on a scrape or a spin — the risk half of
+// the loop. Nothing is banked here; the credits never existed.
+function loseChain(state, why) {
+  if (state.chain >= 0.5) {
+    state.chainLost += state.chain;
+    pushEvent(state, 'chain-lost', { chain: state.chain, why });
+    setHeadline(state, `CHAIN ×${state.chain.toFixed(1)} LOST`, 1.6);
+  }
+  state.chain = 0;
+}
+
+// [B] banks the chain: credits at 150 per point, +1 nitro at >= 4.0.
+function bankChain(state) {
+  if (state.chain < 0.5) return;
+  const cr = Math.round(state.chain * MECHANICS.chainBankCreditsPerX);
+  state.chainBankedCr += cr;
+  if (state.chain >= MECHANICS.chainNitroAt) {
+    state.nitro = Math.min(MECHANICS.nitroMax, state.nitro + 1);
+  }
+  pushEvent(state, 'chain-bank', { chain: state.chain, credits: cr });
+  setHeadline(state, `BANKED ×${state.chain.toFixed(1)} — +${cr} CR`, 1.6);
+  state.chain = 0;
+}
+
 // --- the player ------------------------------------------------------------
 
 function stepPlayer(state, input, dt) {
@@ -153,6 +192,7 @@ function stepPlayer(state, input, dt) {
     state.spin = 1.2;
     state.speed *= 0.55;
     state.driftPts = 0;
+    loseChain(state, 'SPUN — CHAIN LOST');
     pushEvent(state, 'spin');
     setMessage(state, 'TYRES GONE — YOU PUSHED TOO HARD');
     return;
@@ -161,7 +201,7 @@ function stepPlayer(state, input, dt) {
   // Target speed: top speed, corner limit, draft and nitro on top. A drift
   // carries speed through a corner the brakes cannot: while sliding, the
   // corner limit is worth 1.7x and grip stops holding it back — paid for in
-  // tyres and wall risk. That is the whole bet of the hairpin.
+  // tyres and wall risk. That is the whole bet of Crane Gate.
   const cornerBoost = state.drifting ? 1.7 : 1;
   const gripFactor = state.drifting ? 1 : state.grip;
   let target = Math.min(car.topKmh * KMH, limit * gripFactor * cornerBoost);
@@ -213,6 +253,9 @@ function stepPlayer(state, input, dt) {
       state.driftPts += MECHANICS.driftPointsPerSec * dt;
       state.driftAngle += (input.steer * 0.55 - state.driftAngle) * Math.min(1, dt * 6);
       state.tyres = Math.max(0, state.tyres - 0.55 * state.tyreWearMult * dt);
+      // A clean drift feeds the chain too, 0.25 per second.
+      state.chain = Math.min(MECHANICS.chainMax, state.chain + MECHANICS.chainDriftPerSec * state.chainRateMult * dt);
+      state.chainMaxSeen = Math.max(state.chainMaxSeen, state.chain);
       if (state.driftPts >= MECHANICS.driftHeadlineAt && state.driftPts - MECHANICS.driftPointsPerSec * dt < MECHANICS.driftHeadlineAt) {
         setHeadline(state, `DRIFT! +${MECHANICS.driftHeadlineAt}`);
         pushEvent(state, 'drift-headline', { points: MECHANICS.driftHeadlineAt });
@@ -223,7 +266,8 @@ function stepPlayer(state, input, dt) {
     state.driftAngle += (0 - state.driftAngle) * Math.min(1, dt * 8);
   }
 
-  // Wall scrape: too far off the line, the wall takes speed and the drift.
+  // Wall scrape: too far off the line, the wall takes speed, the drift
+  // — and the unbanked chain.
   state.scrapeCooldown -= dt;
   if (Math.abs(state.d) > ROAD_HALF - 1.2) {
     state.d = Math.sign(state.d) * (ROAD_HALF - 1.2);
@@ -234,18 +278,22 @@ function stepPlayer(state, input, dt) {
       state.driftPts = 0;
       state.driftClean = false;
       state.tyres = Math.max(0, state.tyres - 0.3);
+      loseChain(state, 'WALL SCRAPE');
       pushEvent(state, 'scrape');
-      setMessage(state, 'WALL SCRAPE — TOO MUCH SPEED INTO THE HAIRPIN');
+      setMessage(state, 'WALL SCRAPE — TOO MUCH SPEED INTO CRANE GATE');
     }
   }
   state.d = Math.max(-ROAD_HALF + 0.6, Math.min(ROAD_HALF - 0.6, state.d));
 
-  // Draft: a rival close ahead, straight behind. Free speed, but trapped.
+  // Draft: a rival close ahead, straight behind. Free speed — and the
+  // chain grows while you sit there, 0.5 per second (CHAIN MAGNET: 0.75).
   const ahead = nearestRivalAhead(state);
   state.drafting = false;
   if (ahead && ahead.gapM > 0 && ahead.gapM < MECHANICS.draftRangeM && Math.abs(ahead.rival.d - state.d) < MECHANICS.draftLateralM) {
     state.drafting = true;
     state.draftTime += dt;
+    state.chain = Math.min(MECHANICS.chainMax, state.chain + MECHANICS.chainRatePerSec * state.chainRateMult * dt);
+    state.chainMaxSeen = Math.max(state.chainMaxSeen, state.chain);
     if (state.draftTime >= 2) {
       state.draftTime = 0;
       state.drafts += 1;
@@ -254,6 +302,9 @@ function stepPlayer(state, input, dt) {
   } else {
     state.draftTime = 0;
   }
+
+  // Bank the chain with [B] — credits now, or keep building toward ×8.
+  if (input.bank) bankChain(state);
 
   // Nitro.
   if (input.nitro && state.nitro > 0 && state.nitroActive <= 0) {
@@ -303,17 +354,17 @@ function stepRival(state, rival, dt) {
   if (gapToPlayer > 150) target *= 0.965;
   else if (gapToPlayer < -150) target *= 1.035;
 
-  // VEX state machine: DEFEND the inside line, BLOCK the draft on the
+  // ORCA state machine: DEFEND the inside line, BLOCK the draft on the
   // straight, PIT on lap 3 — the overtake window.
-  if (rival.id === 'vex') {
+  if (rival.id === 'orca') {
     rival.stateTimer += dt;
-    const playerDraftingVex = state.drafting && nearestRivalAhead(state)?.rival.id === 'vex';
+    const playerDraftingOrca = state.drafting && nearestRivalAhead(state)?.rival.id === 'orca';
     if (lap >= 3 && frac > 0.55 && frac < 0.78 && !rival.pitted) {
       rival.state = 'PIT';
     } else if (frac > 0.78 && rival.state === 'PIT') {
       rival.state = 'DEFEND';
       rival.pitted = true;
-    } else if (playerDraftingVex && frac > 0.84) {
+    } else if (playerDraftingOrca && frac > 0.84) {
       rival.state = 'BLOCK';
     } else if (rival.state !== 'PIT') {
       rival.state = 'DEFEND';
@@ -326,17 +377,25 @@ function stepRival(state, rival, dt) {
       rival.d = Math.sin(rival.weavePhase) * 3.2;
     } else {
       // DEFEND: hold the inside line, and cover the player when close.
-      const inside = cornerAt(s).id === 'hairpin' || cornerAt(s).id === 's-curves' ? -3.2 : 0;
+      const inside = cornerAt(s).id === 'craneGate' || cornerAt(s).id === 'snakes' ? -3.2 : 0;
       let want = inside;
       const gap = rival.prog - state.prog;
       if (gap > 0 && gap < 14) want = state.d * 0.8; // cover the move
       rival.d += (want - rival.d) * Math.min(1, dt * 2.5);
     }
   } else {
-    // The pack: follow the racing line, a little wobble each.
+    // The pack: follow the racing line, a little wobble each — and name
+    // what they are doing, from the gap to the player: CHASING when they
+    // are behind and closing, AGGRESSIVE when they are ahead and close,
+    // DRAFTING when they sit in your slipstream, DEFEND otherwise.
     rival.weavePhase += dt;
-    const line = cornerAt(s).id === 'hairpin' ? -2 : 0.5;
+    const line = cornerAt(s).id === 'craneGate' ? -2 : 0.5;
     rival.d += (line + Math.sin(rival.weavePhase * 0.7) * 1.2 - rival.d) * Math.min(1, dt * 1.5);
+    const gap = rival.prog - state.prog;
+    if (gap < -60) rival.state = 'CHASING';
+    else if (gap > 0 && gap < 15) rival.state = 'AGGRESSIVE';
+    else if (gap < 0 && gap > -25) rival.state = 'DRAFTING';
+    else rival.state = 'DEFEND';
   }
 
   const accel = rival.speed < target ? 13 : 26;
@@ -461,17 +520,33 @@ export function finishRace(state) {
   state.raceTimeMs = Math.round((state.time + state.penaltyS) * 1000);
   const bestLapMs = state.lapTimes.length ? Math.min(...state.lapTimes) : 0;
   const topSpeedKmh = Math.round((state.topSpeedMs ?? 0) * 3.6);
-  // The Lantern Cup pays double for the win — the same lines, doubled.
-  const finishPoints = ([5000, 3500, 2600, 2000, 1500, 1100, 800, 500][state.position - 1] ?? 500) * state.mode.pointsMult;
+  // Any chain still unbanked at the line is banked automatically — the
+  // race is over, the wall cannot take it now.
+  if (state.chain >= 0.5) bankChain(state);
+  // The Tidewater Cup pays double for the win — the same lines, doubled.
+  const finishPoints = ([6000, 4200, 3200, 2400, 1800, 1300, 900, 600, 400, 250, 150, 100][state.position - 1] ?? 100) * state.mode.pointsMult;
   const lines = [
     { label: `P${state.position} FINISH`, value: finishPoints },
-    { label: `BEST LAP ${fmtLap(bestLapMs)}`, value: state.position === 1 ? 1200 : 600 },
-    { label: `OVERTAKES ${state.overtakes} × 180`, value: state.overtakes * 180 },
-    { label: `DRAFTS ${state.drafts} × 60`, value: state.drafts * 60 },
-    { label: `CLEAN SECTORS ${state.cleanSectors} × 80`, value: state.cleanSectors * 80 },
+    { label: `BEST LAP ${fmtLap(bestLapMs)}`, value: state.position === 1 ? 1500 : 750 },
+    { label: `OVERTAKES ${state.overtakes} × 200`, value: state.overtakes * 200 },
+    { label: `DRAFTS ${state.drafts} × 80`, value: state.drafts * 80 },
+    { label: `CHAIN BANKED ×${(state.chainBankedCr / MECHANICS.chainBankCreditsPerX).toFixed(1)}`, value: state.chainBankedCr },
   ];
+  // Contract: WIN HARBOUR LOOP pays on a P1 in the GP or the Cup.
+  const contract = CONTRACTS.find((c) => c.id === 'win-loop');
+  if (state.position === 1 && (state.mode.id === 'gp' || state.mode.id === 'cup') && contract) {
+    lines.push({ label: `CONTRACT ${contract.name}`, value: contract.payout * state.mode.pointsMult });
+    state.contractPaid = contract.payout * state.mode.pointsMult;
+  }
+  // Feat: a full ×8.0 chain banked unlocks CHAIN MASTER ×8.
+  if (state.chainMaxSeen >= MECHANICS.chainMax - 0.01) {
+    lines.push({ label: 'FEAT CHAIN MASTER ×8', value: 1200 });
+    state.featUnlocked = 'CHAIN MASTER ×8';
+  }
   state.scoreLines = lines;
   state.scoreTotal = lines.reduce((a, l) => a + l.value, 0);
+  state.winnings = state.scoreTotal;
+  state.balanceAfter = state.credits + state.scoreTotal;
   state.bestLapMs = bestLapMs;
   state.topSpeedKmh = topSpeedKmh;
   pushEvent(state, 'finish', { position: state.position, raceTimeMs: state.raceTimeMs });

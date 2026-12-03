@@ -8,10 +8,11 @@ export const KEYS = {
   right: ['ArrowRight', 'KeyD'],
   nitro: ['KeyN'],
   pit: ['KeyX'],
+  bank: ['KeyB'],
   pause: ['Escape', 'KeyP'],
   restart: ['KeyR'],
-  select: ['Digit1', 'Digit2', 'Digit3'],
-  perk: ['Digit4', 'Digit5', 'Digit6'],
+  select: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'],
+  perk: ['Digit7', 'Digit8', 'Digit9'],
   confirm: ['Enter', 'Space'],
 };
 
@@ -23,6 +24,7 @@ export function createInput() {
     steer: 0,
     nitro: false,
     pit: false,
+    bank: false,
     pressed: new Set(), // edge-triggered keys, consumed once per frame
   };
 }
@@ -61,11 +63,12 @@ export function readInput(input) {
     steer: (anyDown(input, KEYS.right) ? 1 : 0) - (anyDown(input, KEYS.left) ? 1 : 0),
     nitro: anyPressed(input, KEYS.nitro),
     pit: anyPressed(input, KEYS.pit),
+    bank: anyPressed(input, KEYS.bank),
     pause: anyPressed(input, KEYS.pause),
     restart: anyPressed(input, KEYS.restart),
     confirm: anyPressed(input, KEYS.confirm),
-    select: [1, 2, 3].find((n) => anyPressed(input, [`Digit${n}`])) ?? 0,
-    perk: [1, 2, 3].find((n) => anyPressed(input, [`Digit${n + 3}`])) ?? 0,
+    select: [1, 2, 3, 4, 5, 6].find((n) => anyPressed(input, [`Digit${n}`])) ?? 0,
+    perk: [1, 2, 3].find((n) => anyPressed(input, [`Digit${n + 6}`])) ?? 0,
   };
   input.pressed.clear();
   return out;

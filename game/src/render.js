@@ -1,7 +1,8 @@
-// EMBERLINE GP — everything you see. A painted sunset world, not a flat
-// demo: the sky, asphalt, sand, sea and billboards are all painted on
-// canvases first, then wrapped onto the 3D track. The HUD is one skin:
-// gold borders, one serif face, sunset orange.
+// TIDEWATER GP — everything you see. A painted storm-dusk harbour, not
+// a flat demo: the sky, wet asphalt, concrete quay, harbour water and
+// billboards are all painted on canvases first, then wrapped onto the 3D
+// track. The HUD is one skin: teal + gold borders, one serif face,
+// sodium-orange harbour light.
 
 import { CARS, CORNERS, EVENTS, MECHANICS, RIVALS, SECTORS, TRACK } from './config.js';
 import { mulberry32 } from './random.js';
@@ -36,66 +37,78 @@ function speckle(ctx, w, h, rng, n, colors, sizeMax) {
 function paintSky() {
   return canvasTexture(1024, 512, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#2b1a4e');
-    g.addColorStop(0.35, '#6b2d6e');
-    g.addColorStop(0.55, '#c94b4b');
-    g.addColorStop(0.72, '#ff7a2e');
-    g.addColorStop(0.85, '#ffb347');
+    g.addColorStop(0, '#0e1e28');
+    g.addColorStop(0.35, '#1d3242');
+    g.addColorStop(0.55, '#3a4a58');
+    g.addColorStop(0.72, '#8a5a3a');
+    g.addColorStop(0.85, '#ff9a4a');
     g.addColorStop(1, '#ffd98a');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(77);
-    // Painted cloud streaks, lit from below.
-    for (let i = 0; i < 26; i++) {
-      const y = 60 + rng() * 260;
+    // Storm cloud streaks, dark above, lit sodium-orange from below.
+    for (let i = 0; i < 30; i++) {
+      const y = 40 + rng() * 280;
       const x = rng() * w;
-      const len = 90 + rng() * 260;
+      const len = 110 + rng() * 280;
       const cg = ctx.createLinearGradient(x, y, x + len, y);
-      cg.addColorStop(0, 'rgba(255,150,90,0)');
-      cg.addColorStop(0.5, `rgba(255,${140 + Math.floor(rng() * 60)},120,${0.25 + rng() * 0.3})`);
-      cg.addColorStop(1, 'rgba(255,150,90,0)');
+      cg.addColorStop(0, 'rgba(20,32,44,0)');
+      cg.addColorStop(0.5, `rgba(${30 + Math.floor(rng() * 30)},${50 + Math.floor(rng() * 30)},${60 + Math.floor(rng() * 30)},${0.5 + rng() * 0.35})`);
+      cg.addColorStop(1, 'rgba(20,32,44,0)');
       ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.ellipse(x + len / 2, y, len / 2, 8 + rng() * 14, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + len / 2, y, len / 2, 10 + rng() * 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Orange underlight on the cloud belly.
+      ctx.fillStyle = `rgba(255,150,70,${0.10 + rng() * 0.16})`;
+      ctx.beginPath();
+      ctx.ellipse(x + len / 2, y + 12, len / 2.4, 5 + rng() * 6, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Low sun, big and warm, with a glow halo.
+    // Low storm sun, dim and amber behind the cloud bank, with a halo.
     const sunX = w * 0.68;
-    const sunY = h * 0.74;
-    const halo = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 190);
-    halo.addColorStop(0, 'rgba(255,220,140,0.95)');
-    halo.addColorStop(0.35, 'rgba(255,160,60,0.55)');
+    const sunY = h * 0.76;
+    const halo = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 170);
+    halo.addColorStop(0, 'rgba(255,190,110,0.85)');
+    halo.addColorStop(0.35, 'rgba(255,140,60,0.45)');
     halo.addColorStop(1, 'rgba(255,140,50,0)');
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#fff3c4';
+    ctx.fillStyle = '#ffe9b0';
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 42, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, 34, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffe9a0';
+    ctx.fillStyle = '#ffd98a';
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 30, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, 24, 0, Math.PI * 2);
     ctx.fill();
   });
 }
 
 function paintAsphalt() {
   const t = canvasTexture(256, 256, (ctx, w, h) => {
-    // Bright grey-blue asphalt, not mud: at sheet scale a dark brown road
-    // reads as dirt. The warm sheen stays, but faint.
-    ctx.fillStyle = '#5d5a68';
+    // Wet asphalt, dark steel grey: rain-darkened, sodium light pooling
+    // in the wheel tracks. At sheet scale a pale road reads as dry sand.
+    ctx.fillStyle = '#3a3a44';
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(41);
-    speckle(ctx, w, h, rng, 2600, ['#767380', '#4a4757', '#82808e', '#3a3742'], 3);
-    // Warm sunset sheen across the top half — faint now.
+    speckle(ctx, w, h, rng, 2600, ['#4a4a56', '#2c2c36', '#55555f', '#24242c'], 3);
+    // Wet sheen: sodium-orange streaks across the top half.
     const sheen = ctx.createLinearGradient(0, 0, 0, h);
-    sheen.addColorStop(0, 'rgba(255,140,60,0.10)');
-    sheen.addColorStop(0.5, 'rgba(255,140,60,0.03)');
-    sheen.addColorStop(1, 'rgba(0,0,0,0.06)');
+    sheen.addColorStop(0, 'rgba(255,154,74,0.16)');
+    sheen.addColorStop(0.5, 'rgba(255,154,74,0.05)');
+    sheen.addColorStop(1, 'rgba(0,0,0,0.10)');
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, w, h);
+    // Puddle glints.
+    for (let i = 0; i < 40; i++) {
+      ctx.fillStyle = `rgba(255,180,110,${0.08 + rng() * 0.14})`;
+      ctx.beginPath();
+      ctx.ellipse(rng() * w, rng() * h, 4 + rng() * 14, 1.5 + rng() * 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // Worn tyre bands where the racing line runs.
-    ctx.fillStyle = 'rgba(20,18,24,0.35)';
+    ctx.fillStyle = 'rgba(12,12,18,0.4)';
     ctx.fillRect(w * 0.22, 0, w * 0.1, h);
     ctx.fillRect(w * 0.68, 0, w * 0.1, h);
     // Edge lines run ALONG the road (u = along, v = across): horizontal
@@ -125,48 +138,66 @@ function paintKerb() {
   return t;
 }
 
-function paintSand() {
+function paintQuay() {
   return canvasTexture(512, 512, (ctx, w, h) => {
+    // Poured concrete quay: grey slabs, expansion joints, oil stains,
+    // puddle glints. The infield of a working harbour, not a beach.
     const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#e8c07a');
-    g.addColorStop(0.5, '#dfb26a');
-    g.addColorStop(1, '#c99a52');
+    g.addColorStop(0, '#5a5e66');
+    g.addColorStop(0.5, '#4e525a');
+    g.addColorStop(1, '#43464e');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(123);
-    speckle(ctx, w, h, rng, 3200, ['#f2d49a', '#b98d4e', '#8a6a3a', '#e8c98f'], 3);
-    // Grass tufts creeping in from the infield.
-    for (let i = 0; i < 260; i++) {
-      ctx.strokeStyle = `rgba(${90 + Math.floor(rng() * 60)},${120 + Math.floor(rng() * 50)},40,0.7)`;
-      const x = rng() * w;
-      const y = rng() * h;
+    speckle(ctx, w, h, rng, 3200, ['#6a6e78', '#3c3f46', '#2e3138', '#767a84'], 3);
+    // Expansion joints, a grid of dark lines.
+    ctx.strokeStyle = 'rgba(20,22,26,0.55)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= 4; i++) {
       ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + (rng() - 0.5) * 6, y - 6 - rng() * 8);
+      ctx.moveTo((i * w) / 4, 0);
+      ctx.lineTo((i * w) / 4, h);
       ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, (i * h) / 4);
+      ctx.lineTo(w, (i * h) / 4);
+      ctx.stroke();
+    }
+    // Oil stains + puddle glints.
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = `rgba(16,18,22,${0.15 + rng() * 0.25})`;
+      ctx.beginPath();
+      ctx.ellipse(rng() * w, rng() * h, 8 + rng() * 30, 5 + rng() * 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 30; i++) {
+      ctx.fillStyle = `rgba(255,170,100,${0.06 + rng() * 0.1})`;
+      ctx.beginPath();
+      ctx.ellipse(rng() * w, rng() * h, 6 + rng() * 18, 2 + rng() * 4, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
   });
 }
 
-function paintSea() {
+function paintHarbourWater() {
   return canvasTexture(512, 512, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#1c4a72');
-    g.addColorStop(0.45, '#2a6a94');
-    g.addColorStop(0.75, '#e8873a');
-    g.addColorStop(1, '#ffb347');
+    g.addColorStop(0, '#0e2833');
+    g.addColorStop(0.45, '#143845');
+    g.addColorStop(0.75, '#8a5a3a');
+    g.addColorStop(1, '#ff9a4a');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     const rng = mulberry32(55);
-    // Sun glitter: a bright column on the water.
-    for (let i = 0; i < 500; i++) {
+    // Sodium light columns from the cranes: bright reflections on the water.
+    for (let i = 0; i < 420; i++) {
       const x = w * 0.62 + (rng() - 0.5) * (60 + rng() * 190);
       const y = h * 0.5 + rng() * h * 0.5;
-      ctx.fillStyle = `rgba(255,${200 + Math.floor(rng() * 55)},120,${0.15 + rng() * 0.5})`;
+      ctx.fillStyle = `rgba(255,${170 + Math.floor(rng() * 55)},90,${0.15 + rng() * 0.5})`;
       ctx.fillRect(x, y, 2 + rng() * 9, 1 + rng() * 2);
     }
     for (let i = 0; i < 300; i++) {
-      ctx.fillStyle = `rgba(255,255,255,${0.05 + rng() * 0.12})`;
+      ctx.fillStyle = `rgba(180,220,230,${0.05 + rng() * 0.12})`;
       ctx.fillRect(rng() * w, rng() * h * 0.5, 6 + rng() * 20, 1.5);
     }
   });
@@ -194,7 +225,7 @@ function paintCrowd() {
   });
 }
 
-function paintBoard(text, sub, bg = '#1d1430', fg = '#ffb347') {
+function paintBoard(text, sub, bg = '#0e2a33', fg = '#ffd23a') {
   return canvasTexture(512, 256, (ctx, w, h) => {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
@@ -348,19 +379,19 @@ function makeCarMesh({ color, accent, shape, number }) {
       ? { rear: -1.95, glassTop: 1.23, glassZ: -0.2, nose: 1.95, bodyTop: 0.71 }
       : { rear: -2.25, glassTop: 0.94, glassZ: -0.9, nose: 2.65, bodyTop: 0.6 };
   if (shape === 'wedge') {
-    // Low, wide, nose-down — the EMBER / VEX silhouette.
+    // Low, wide, nose-down — the GALE / ORCA silhouette.
     add(new THREE.BoxGeometry(1.9, 0.42, 4.4), bodyMat, 0, 0.42, 0);
     add(new THREE.BoxGeometry(1.5, 0.34, 1.7), glassMat, 0, 0.78, -0.3);
     add(new THREE.BoxGeometry(1.9, 0.1, 0.5), accentMat, 0, 0.5, 2.05);
     add(new THREE.BoxGeometry(0.14, 0.3, 0.7), darkMat, -0.85, 0.8, -2.05);
     add(new THREE.BoxGeometry(0.14, 0.3, 0.7), darkMat, 0.85, 0.8, -2.05);
   } else if (shape === 'hatch') {
-    // Tall cabin, short nose — the GRIP / JUNO silhouette.
+    // Tall cabin, short nose — the REEF / MONSOON silhouette.
     add(new THREE.BoxGeometry(1.85, 0.5, 3.9), bodyMat, 0, 0.46, 0);
     add(new THREE.BoxGeometry(1.6, 0.55, 2.2), glassMat, 0, 0.95, -0.2);
     add(new THREE.BoxGeometry(1.7, 0.1, 0.9), accentMat, 0, 0.55, -1.7);
   } else {
-    // Long nose, cab far back — the DRAFT silhouette.
+    // Long nose, cab far back — the CURRENT silhouette.
     add(new THREE.BoxGeometry(1.8, 0.4, 4.9), bodyMat, 0, 0.4, 0.2);
     add(new THREE.BoxGeometry(1.45, 0.36, 1.4), glassMat, 0, 0.76, -0.9);
     add(new THREE.BoxGeometry(1.8, 0.09, 0.4), accentMat, 0, 0.48, 2.6);
@@ -443,7 +474,7 @@ let roadMat = null;
 let lastSprayS = -100;
 let flameL = null;
 let flameR = null;
-let vexLabel = null;
+let orcaLabel = null; // the leader gap label, over ORCA
 let draftLabel = null;
 let gantryLights = [];
 let rng = mulberry32(20261202);
@@ -522,31 +553,114 @@ function placeOnTrack(mesh, s, d, y = 0) {
   return mesh;
 }
 
-function makePalm(rngLocal) {
+// A container crane: four legs, a horizontal jib, a hook block hanging
+// over the quay. The harbour's landmark — tall, skeletal, unmistakable
+// against the storm sky.
+function makeCrane(rngLocal) {
   const g = new THREE.Group();
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.9 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e7a3a, roughness: 0.8, side: THREE.DoubleSide });
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 7 + rngLocal() * 3, 7), trunkMat);
-  trunk.position.y = 3.5;
-  trunk.rotation.z = (rngLocal() - 0.5) * 0.16;
-  trunk.castShadow = true;
-  g.add(trunk);
-  for (let i = 0; i < 7; i++) {
-    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.4, 4), leafMat);
-    const a = (i / 7) * Math.PI * 2;
-    leaf.position.set(Math.cos(a) * 1.1, 7.2, Math.sin(a) * 1.1);
-    leaf.rotation.set(Math.sin(a) * 1.1, 0, -Math.cos(a) * 1.1);
-    leaf.scale.set(1, 1, 0.28);
-    leaf.castShadow = true;
-    g.add(leaf);
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xc8542e, roughness: 0.6, metalness: 0.4 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.7, metalness: 0.3 });
+  const h = 34 + rngLocal() * 8;
+  for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(1.1, h, 1.1), steelMat);
+    leg.position.set(x, h / 2, z);
+    leg.castShadow = true;
+    g.add(leg);
+  }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.4, 8.5), darkMat);
+  beam.position.y = h;
+  beam.castShadow = true;
+  g.add(beam);
+  // The jib: a long truss arm reaching over the water, counter-jib behind.
+  const jib = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 26), steelMat);
+  jib.position.set(0, h + 2, 12);
+  jib.castShadow = true;
+  g.add(jib);
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 9), steelMat);
+  counter.position.set(0, h + 2, -7);
+  g.add(counter);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(3, 2.4, 3), darkMat);
+  cab.position.set(0, h + 1.2, 2);
+  g.add(cab);
+  // Hook block on a cable, hanging over the quay.
+  const cable = new THREE.Mesh(new THREE.BoxGeometry(0.18, 9, 0.18), darkMat);
+  cable.position.set(0, h - 3, 20);
+  g.add(cable);
+  const hook = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), new THREE.MeshStandardMaterial({ color: 0xffd23a, roughness: 0.5 }));
+  hook.position.set(0, h - 8, 20);
+  g.add(hook);
+  // Sodium work light on the jib tip.
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.7, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffc860, emissiveIntensity: 1.8 }),
+  );
+  lamp.position.set(0, h + 1, 24);
+  g.add(lamp);
+  return g;
+}
+
+// A stack of shipping containers: rust, teal, yellow, grey — the harbour's
+// bricks, piled two high along the infield.
+function makeContainerStack(rngLocal) {
+  const g = new THREE.Group();
+  const colors = [0xb8542e, 0x2e7a6a, 0xc8a02e, 0x5a6a7a, 0x8a3a3a, 0x3a5a8a];
+  const rows = 2 + Math.floor(rngLocal() * 2);
+  for (let i = 0; i < rows; i++) {
+    const len = 6 + Math.floor(rngLocal() * 2) * 6;
+    const c = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 2.6, len),
+      new THREE.MeshStandardMaterial({ color: colors[Math.floor(rngLocal() * colors.length)], roughness: 0.75, metalness: 0.25 }),
+    );
+    c.position.set((rngLocal() - 0.5) * 2, 1.3 + Math.floor(i / 2) * 2.6, (i % 2 === 0 ? -1 : 1) * (len / 2 + 1));
+    c.rotation.y = (rngLocal() - 0.5) * 0.1;
+    c.castShadow = true;
+    g.add(c);
   }
   return g;
 }
 
-function makeGrandstand(crowdTex) {
+// A lighthouse: tapered white-and-rust tower, gallery deck, lamp room with
+// a sodium lamp, and a long translucent beam cone sweeping the harbour.
+let lighthouseBeam = null;
+function makeLighthouse() {
   const g = new THREE.Group();
-  const baseMat = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.85 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0xd8232a, roughness: 0.7 });
+  const towerMat = new THREE.MeshStandardMaterial({ color: 0xe8e2d2, roughness: 0.8 });
+  const rustMat = new THREE.MeshStandardMaterial({ color: 0xb8542e, roughness: 0.7 });
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.4, 26, 12), towerMat);
+  tower.position.y = 13;
+  tower.castShadow = true;
+  g.add(tower);
+  for (const y of [8, 18]) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.9, 2.4, 12), rustMat);
+    band.position.y = y;
+    g.add(band);
+  }
+  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.8, 12), rustMat);
+  gallery.position.y = 26.4;
+  g.add(gallery);
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(1.4, 12, 10),
+    new THREE.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffd23a, emissiveIntensity: 2.4 }),
+  );
+  lamp.position.y = 28;
+  g.add(lamp);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.4, 12), rustMat);
+  cap.position.y = 30;
+  g.add(cap);
+  // The beam: a long translucent cone, rotated slowly in renderFrame.
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+  lighthouseBeam = new THREE.Mesh(new THREE.ConeGeometry(7, 60, 12, 1, true), beamMat);
+  lighthouseBeam.rotation.z = Math.PI / 2;
+  lighthouseBeam.position.set(30, 28, 0);
+  g.add(lighthouseBeam);
+  return g;
+}
+
+function makeGrandstand(crowdTex) {
+  // The harbour terminal: steel-blue base, sodium roof, crowd on the deck.
+  const g = new THREE.Group();
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, roughness: 0.85 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0xff9a4a, roughness: 0.7 });
   const base = new THREE.Mesh(new THREE.BoxGeometry(46, 7, 9), baseMat);
   base.position.y = 3.5;
   base.castShadow = true;
@@ -584,17 +698,17 @@ export function initRenderer(canvas) {
   renderer.toneMappingExposure = 1.15;
 
   scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xd98a5a, 900, 2900);
+  scene.fog = new THREE.Fog(0x3a4a55, 900, 2900);
 
-  // Painted sunset sky dome.
+  // Painted storm-dusk sky dome.
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(3200, 32, 18),
     new THREE.MeshBasicMaterial({ map: paintSky(), side: THREE.BackSide, fog: false }),
   );
   scene.add(sky);
 
-  // Warm low sun + soft ambient.
-  const sun = new THREE.DirectionalLight(0xffb347, 2.6);
+  // Low amber storm sun + cool ambient.
+  const sun = new THREE.DirectionalLight(0xff9a4a, 2.0);
   sun.position.set(-900, 260, 700);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -604,31 +718,32 @@ export function initRenderer(canvas) {
   sun.shadow.camera.bottom = -160;
   sun.shadow.camera.far = 2600;
   scene.add(sun);
-  scene.add(new THREE.AmbientLight(0x8a5a7a, 0.85));
-  const hemi = new THREE.HemisphereLight(0xffb347, 0x5a3a28, 0.9);
+  scene.add(new THREE.AmbientLight(0x5a6a7a, 0.85));
+  const hemi = new THREE.HemisphereLight(0x6a8a9a, 0x2a2a33, 0.9);
   scene.add(hemi);
   const fill = new THREE.DirectionalLight(0x7a86c8, 0.5);
   fill.position.set(600, 400, -800);
   scene.add(fill);
 
-  // Ground: painted sand, big enough to hold the whole circuit.
-  const sandTex = paintSand();
-  sandTex.wrapS = THREE.RepeatWrapping;
-  sandTex.wrapT = THREE.RepeatWrapping;
-  sandTex.repeat.set(10, 8);
+  // Ground: poured concrete quay, big enough to hold the whole circuit.
+  const quayTex = paintQuay();
+  quayTex.wrapS = THREE.RepeatWrapping;
+  quayTex.wrapT = THREE.RepeatWrapping;
+  quayTex.repeat.set(10, 8);
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(3600, 2400),
-    new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ map: quayTex, roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(0, -0.15, 0);
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // The sea, south of the long straight, catching the sun.
+  // The harbour water, south of the Lighthouse Straight, catching the
+  // sodium light from the cranes.
   const sea = new THREE.Mesh(
     new THREE.PlaneGeometry(3600, 700),
-    new THREE.MeshStandardMaterial({ map: paintSea(), roughness: 0.35, metalness: 0.25 }),
+    new THREE.MeshStandardMaterial({ map: paintHarbourWater(), roughness: 0.3, metalness: 0.3 }),
   );
   sea.rotation.x = -Math.PI / 2;
   sea.position.set(0, -0.4, 720);
@@ -664,25 +779,25 @@ export function initRenderer(canvas) {
   finish.rotation.z = Math.atan2(poseAt(0).tx, poseAt(0).tz);
   scene.add(finish);
 
-  // "BRAKE!" painted on the asphalt before the hairpin.
+  // "BRAKE!" painted on the asphalt before Crane Gate.
   const brakeTex = paintBrakeWord();
   const brake = new THREE.Mesh(
     new THREE.PlaneGeometry(26, 6.5),
     new THREE.MeshBasicMaterial({ map: brakeTex, transparent: true, depthWrite: false }),
   );
-  placeOnTrack(brake, cornerMidS('hairpin') - 190, 0, 0.06);
+  placeOnTrack(brake, cornerMidS('craneGate') - 190, 0, 0.06);
   brake.rotation.x = -Math.PI / 2;
-  brake.rotation.z = Math.atan2(poseAt(cornerMidS('hairpin') - 190).tx, poseAt(cornerMidS('hairpin') - 190).tz);
+  brake.rotation.z = Math.atan2(poseAt(cornerMidS('craneGate') - 190).tx, poseAt(cornerMidS('craneGate') - 190).tz);
   scene.add(brake);
 
   // Corner boards + a billboard or two, trackside — small enough and far
   // enough out that they never block the racing line on camera.
   const boardDefs = [
-    { s: cornerMidS('hairpin') + 90, d: -15, text: 'T1', sub: 'THE HAIRPIN' },
-    { s: cornerMidS('s-curves'), d: 15, text: 'T2–T3', sub: 'S-CURVES' },
-    { s: cornerMidS('kink'), d: -15, text: 'T4', sub: 'THE KINK' },
-    { s: 3300, d: 15, text: 'T5', sub: 'THE LONG STRAIGHT' },
-    { s: 600, d: -15, text: 'SUNSET COAST', sub: 'EMBERLINE GP · 4.2 KM' },
+    { s: cornerMidS('craneGate') + 90, d: -15, text: 'T1', sub: 'CRANE GATE' },
+    { s: cornerMidS('snakes'), d: 15, text: 'T2–T3', sub: 'CONTAINER SNAKES' },
+    { s: cornerMidS('kink'), d: -15, text: 'T4', sub: 'VIADUCT KINK' },
+    { s: 3300, d: 15, text: 'T5', sub: 'LIGHTHOUSE STRAIGHT' },
+    { s: 600, d: -15, text: 'TIDEWATER', sub: 'HARBOUR LOOP · 4.6 KM' },
   ];
   for (const b of boardDefs) {
     const board = new THREE.Mesh(
@@ -768,7 +883,7 @@ export function initRenderer(canvas) {
   }
   const beamBoard = new THREE.Mesh(
     new THREE.PlaneGeometry(16, 1.8),
-    new THREE.MeshStandardMaterial({ map: paintBoard('SUNSET COAST', null, '#d8232a', '#ffffff'), roughness: 0.7 }),
+    new THREE.MeshStandardMaterial({ map: paintBoard('HARBOUR LOOP', null, '#0e2a33', '#ffd23a'), roughness: 0.7 }),
   );
   // Faces the approaching cars (west), not the cars that already passed.
   beamBoard.position.set(0, 8.4, -0.55);
@@ -808,50 +923,71 @@ export function initRenderer(canvas) {
     scene.add(stand);
   }
 
-  // Palms: a ragged line along the coast and a few in the infield.
-  const palmRng = mulberry32(555);
-  for (let i = 0; i < 46; i++) {
-    const s = palmRng() * TRACK.lengthM;
-    const side = palmRng() < 0.62 ? 1 : -1;
-    const d = side * (11 + palmRng() * 26);
-    const palm = makePalm(palmRng);
-    placeOnTrack(palm, s, d, 0);
-    const sc = 0.8 + palmRng() * 0.7;
-    palm.scale.set(sc, sc, sc);
-    scene.add(palm);
+  // Container cranes along the quay, south of the straight by the water,
+  // and container stacks in the infield — the harbour's furniture.
+  const craneRng = mulberry32(555);
+  for (const s of [420, 900, 1380, 2400, 3100, 3900]) {
+    const crane = makeCrane(craneRng);
+    placeOnTrack(crane, s, 30 + craneRng() * 8, 0);
+    scene.add(crane);
+  }
+  for (let i = 0; i < 14; i++) {
+    const s = craneRng() * TRACK.lengthM;
+    const side = craneRng() < 0.5 ? 1 : -1;
+    const d = side * (13 + craneRng() * 30);
+    const stack = makeContainerStack(craneRng);
+    placeOnTrack(stack, s, d, 0);
+    scene.add(stack);
   }
 
-  // Hills to the north, low and wide against the sunset — not pyramids.
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x6b4a6e, roughness: 1 });
-  const hillRng = mulberry32(88);
-  for (let i = 0; i < 9; i++) {
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(160 + hillRng() * 200, 90 + hillRng() * 90, 12), hillMat);
-    hill.scale.y = 0.38;
-    const a = Math.PI * (0.15 + hillRng() * 0.7);
-    hill.position.set(Math.cos(a) * (1500 + hillRng() * 600), 10, -1100 - hillRng() * 500);
-    scene.add(hill);
+  // The lighthouse on the point, south-east of the straight — and the
+  // city skyline to the north, towers against the storm sky.
+  const lighthouse = makeLighthouse();
+  lighthouse.position.set(1050, 0, 620);
+  scene.add(lighthouse);
+  const skyMat = new THREE.MeshStandardMaterial({ color: 0x2a3644, roughness: 0.9 });
+  const skyRng = mulberry32(88);
+  for (let i = 0; i < 12; i++) {
+    const w = 60 + skyRng() * 90;
+    const hgt = 90 + skyRng() * 160;
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, 60), skyMat);
+    const a = Math.PI * (0.15 + skyRng() * 0.7);
+    tower.position.set(Math.cos(a) * (1500 + skyRng() * 600), hgt / 2 - 10, -1100 - skyRng() * 500);
+    scene.add(tower);
+    // A few lit windows, sodium.
+    const winMat = new THREE.MeshBasicMaterial({ color: 0xffc860 });
+    for (let k = 0; k < 6; k++) {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(4, 5), winMat);
+      win.position.set(
+        tower.position.x + (skyRng() - 0.5) * w * 0.7,
+        20 + skyRng() * (hgt - 40),
+        tower.position.z + 31,
+      );
+      scene.add(win);
+    }
   }
 
   // Cars.
-  playerMesh = makeCarMesh({ color: 0xff6a1a, accent: 0xffd27a, shape: 'wedge', number: 7 });
+  playerMesh = makeCarMesh({ color: 0x00c8b0, accent: 0x9ff5e0, shape: 'wedge', number: 11 });
   scene.add(playerMesh);
   for (const r of RIVALS) {
     const m = makeCarMesh({ color: r.color, accent: 0xffffff, shape: r.shape, number: r.number });
     scene.add(m);
     rivalMeshes.set(r.id, m);
   }
-  // The three select-screen cars.
+  // The six select-screen cars: three pickable, three locked in the garage.
+  const selectShapes = { gale: 'wedge', reef: 'hatch', current: 'longnose', buoy: 'wedge', ferry: 'hatch', storm: 'longnose' };
   selectMeshes = Object.values(CARS).map((c) => {
-    const m = makeCarMesh({ color: c.color, accent: c.accent, shape: c.id === 'ember' ? 'wedge' : c.id === 'grip' ? 'hatch' : 'longnose', number: c.number });
+    const m = makeCarMesh({ color: c.color, accent: c.accent, shape: selectShapes[c.id], number: c.number });
     m.visible = false;
     scene.add(m);
     return m;
   });
 
   // Labels that live in the world.
-  vexLabel = makeLabel('VEX · P1 · +0.4s', { fg: '#ff8fa0', border: '#d21f3c' });
-  scene.add(vexLabel);
-  draftLabel = makeLabel('+12 DRAFT', { fg: '#8ff0c0', border: '#19b37a', scale: 0.8 });
+  orcaLabel = makeLabel('ORCA · P1 · +0.4s', { fg: '#ff8fa0', border: '#d21f3c' });
+  scene.add(orcaLabel);
+  draftLabel = makeLabel('+14 DRAFT', { fg: '#8ff0c0', border: '#19b37a', scale: 0.8 });
   draftLabel.visible = false;
   scene.add(draftLabel);
   // No 3D drift label: the HUD headline already says "DRIFT! +120" big,
@@ -1061,7 +1197,23 @@ export function updateHud(state) {
       ? `RAIN IN ${((state.laps ?? TRACK.laps) - state.lap)} LAP${((state.laps ?? TRACK.laps) - state.lap) === 1 ? '' : 'S'}`
       : '');
   const eventIdx = EVENTS.findIndex((e) => e.id === mode.id);
-  set('hud-season', `LANTERN CUP · EVENT ${eventIdx + 1}/5`);
+  set('hud-season', `TIDEWATER CUP · EVENT ${eventIdx + 1}/5`);
+  // The chain, big under the sectors: ×n.n live, banked credits beside it.
+  // Unbanked chain is the risk — the bar is gold while it builds, and the
+  // [B] hint is always on screen so the bank is a decision, not a secret.
+  const chainEl = el('hud-chain');
+  if (chainEl) {
+    const c = state.chain ?? 0;
+    chainEl.textContent = c >= 0.5
+      ? `CHAIN ×${c.toFixed(1)} — [B] BANK +${Math.round(c * MECHANICS.chainBankCreditsPerX)} CR`
+      : 'CHAIN ×0.0 — DRAFT TO BUILD';
+    chainEl.style.color = c >= MECHANICS.chainNitroAt ? '#8ff0c0' : '#ffd23a';
+  }
+  const chainBar = el('hud-chain-bar');
+  if (chainBar) chainBar.style.width = `${((state.chain ?? 0) / MECHANICS.chainMax) * 100}%`;
+  // Credits: the balance in the bank + what this race has banked so far.
+  set('hud-credits', `${((state.credits ?? 0) + (state.chainBankedCr ?? 0)).toLocaleString('en-US')} CR`);
+  set('hud-banked', (state.chainBankedCr ?? 0) > 0 ? `BANKED +${(state.chainBankedCr ?? 0).toLocaleString('en-US')} CR` : '');
   const corner = state._corner;
   set('hud-corner', corner ? corner.name : '');
   const msg = el('hud-message');
@@ -1078,9 +1230,9 @@ export function updateHud(state) {
   if (speed) speed.style.opacity = state.speed > 45 ? Math.min(0.55, (state.speed - 45) / 60) : '0';
   const vex = el('hud-rival-next');
   if (vex) {
-    const vexState = state.rivals?.find((r) => r.id === 'vex');
+    const vexState = state.rivals?.find((r) => r.id === 'orca');
     vex.textContent = vexState
-      ? `VEX · ${vexState.state === 'PIT' ? 'PITS LAP 3 — YOUR WINDOW' : vexState.state === 'BLOCK' ? 'BLOCKS — DON’T DRAFT' : 'DEFENDS THE INSIDE'}`
+      ? `ORCA · ${vexState.state === 'PIT' ? 'PITS LAP 3 — YOUR WINDOW' : vexState.state === 'BLOCK' ? 'BLOCKS — DON’T DRAFT' : 'DEFENDS THE INSIDE'}`
       : '';
   }
   drawRain(state);
@@ -1107,9 +1259,9 @@ function drawSpeedo(state) {
   const cx = w / 2;
   const cy = 130;
   const R = 72;
-  const maxKmh = 300;
+  const maxKmh = 320;
   const speedKmh = Math.round((state.speed || 0) * 3.6);
-  // 0 km/h at the left, 300 at the right, through the top.
+  // 0 km/h at the left, 320 at the right, through the top.
   const angleFor = (v) => Math.PI * (1 - v / maxKmh);
   const pt = (v, r) => [cx + r * Math.cos(angleFor(v)), cy - r * Math.sin(angleFor(v))];
   // Dial face: half-disc.
@@ -1121,11 +1273,11 @@ function drawSpeedo(state) {
   ctx.strokeStyle = '#ffb347';
   ctx.lineWidth = 2;
   ctx.stroke();
-  // Red zone, 260–300.
+  // Red zone, 280–320.
   ctx.strokeStyle = '#d8232a';
   ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.arc(cx, cy, R - 2, -angleFor(300), -angleFor(260), true);
+  ctx.arc(cx, cy, R - 2, -angleFor(320), -angleFor(280), true);
   ctx.stroke();
   // Ticks + labels.
   ctx.fillStyle = '#f5f0e6';
@@ -1133,7 +1285,7 @@ function drawSpeedo(state) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (let v = 0; v <= maxKmh; v += 20) {
-    const major = v % 60 === 0;
+    const major = v % 80 === 0;
     const [x1, y1] = pt(v, R - 2);
     const [x2, y2] = pt(v, R - (major ? 16 : 9));
     ctx.lineWidth = major ? 3 : 1.5;
@@ -1262,7 +1414,7 @@ function drawMinimap(state) {
     ctx.fill();
   };
   for (const r of state.rivals ?? []) dot(r.prog, `#${r.color.toString(16).padStart(6, '0')}`, 3);
-  dot(state.prog, '#ff6a1a', 4.5);
+  dot(state.prog, '#00c8b0', 4.5);
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 1.5;
   const frac = ((state.prog % TRACK.lengthM) + TRACK.lengthM) % TRACK.lengthM / TRACK.lengthM;
@@ -1273,7 +1425,7 @@ function drawMinimap(state) {
   ctx.stroke();
 }
 
-// An event's minimap chip: the Sunset Coast outline with the event's
+// An event's minimap chip: the Harbour Loop outline with the event's
 // signature sector in gold and a weather badge — the track you can
 // recognise, five ways to race it. Drawn once per chip, not per frame.
 export function drawEventChip(canvas, event) {
@@ -1356,7 +1508,7 @@ export function handleEvents(state, events) {
 function updateCameraFinish(state) {
   // Chase from behind and above, pulled back to 30 m: the three lead cars
   // cross the line in sequence in the open centre band between the side
-  // panels — JUNO nearest, VEX mid, the player at the line — with the
+  // panels — MONSOON nearest, ORCA mid, the player at the line — with the
   // gantry arch framing them. (r2: 12 m back, rivals behind the camera,
   // player behind the panels — no car visible at all. Three framings
   // tried then: side, low chase, tilted-up chase — all hide the car or
@@ -1401,16 +1553,16 @@ function updateCameraRace(state, dt) {
 
 function updateCars(state, dt) {
   for (const m of selectMeshes) m.visible = false;
-  // The three candidates parked in a line along the straight. The camera
+  // The six garage cars parked in a line along the straight. The camera
   // sits south of the road looking north, so the line runs across the
-  // frame — all three the same distance away, none behind another.
-  // Spots sit on distinct track samples (~11 m apart on the straight —
+  // frame — all six the same distance away, none behind another.
+  // Spots sit on distinct track samples (~7 m apart on the straight —
   // the sampler is per-segment, so closer spots snap onto one sample and
-  // overlap). Camera 17 m out: the cars fill the lower third without
+  // overlap). Camera 20 m out: the cars fill the lower third without
   // sliding up behind the cards (lookAt stays above them, as in v1).
-  const spots = [188, 200, 212];
-  const ids = ['ember', 'grip', 'draft'];
-  const p = poseAt(200);
+  const spots = [170, 184, 198, 212, 226, 240];
+  const ids = ['gale', 'reef', 'current', 'buoy', 'ferry', 'storm'];
+  const p = poseAt(205);
   const heading = Math.atan2(p.tx, p.tz);
   ids.forEach((id, i) => {
     const m = selectMeshes[i];
@@ -1419,22 +1571,23 @@ function updateCars(state, dt) {
     // plates both read from this angle.
     m.rotation.y = heading + 0.5;
   });
-  // Camera on the sea side of the straight, close enough that the cars
-  // fill the band below the cards — far enough that all three fit across
+  // Camera on the harbour side of the straight, close enough that the cars
+  // fill the band below the cards — far enough that all six fit across
   // the frame, none clipped at the edges. The lookAt sits above the cars,
   // so they drop below the perk row instead of hiding behind it.
-  camera.position.set(p.x + p.nx * 19, 4.2, p.z + p.nz * 19);
+  camera.position.set(p.x + p.nx * 22, 4.6, p.z + p.nz * 22);
   camera.lookAt(p.x, 6.4, p.z);
   camera.fov = 55;
   camera.updateProjectionMatrix();
 }
 
 function updateLightsout(state, dt) {
-  // The grid, from behind and low — all eight cars, red lights, held breath.
-  // The camera sits behind the last row so the player's own car is in frame.
-  const p = poseAt(-70);
+  // The grid, from behind and low — all twelve cars, red lights, held breath.
+  // The camera sits behind the last row (P12, 88 m back) so the player's
+  // own car is in frame, with the whole grid ahead of it.
+  const p = poseAt(-110);
   camera.position.set(p.x - p.tx * 16 + p.nx * 6, 3.2, p.z - p.tz * 16 + p.nz * 6);
-  camera.lookAt(p.x + p.tx * 40, 1.5, p.z + p.tz * 40);
+  camera.lookAt(p.x + p.tx * 50, 1.5, p.z + p.tz * 50);
   camera.fov = 58;
   camera.updateProjectionMatrix();
 }
@@ -1447,7 +1600,7 @@ export function renderFrame(state, dt, view = 'race') {
   if (view === 'cars') {
     playerMesh.visible = false;
     for (const m of rivalMeshes.values()) m.visible = false;
-    vexLabel.visible = false;
+    orcaLabel.visible = false;
     draftLabel.visible = false;
     updateCars(state, dt);
   } else {
@@ -1464,26 +1617,26 @@ export function renderFrame(state, dt, view = 'race') {
     } else {
       updateCameraRace(state, dt);
     }
-    // VEX gap label, floating over the leader — hidden on the finish
+    // ORCA gap label, floating over the leader — hidden on the finish
     // screen, where the proof panel carries the result, and on the
-    // lights-out grid, where the nearest car ahead is NINA, not VEX.
-    const vex = (state.rivals ?? []).find((r) => r.id === 'vex');
-    if (vex && vexLabel && state.screen !== 'finish' && view !== 'lightsout') {
+    // lights-out grid, where the nearest car ahead is COVE, not ORCA.
+    const vex = (state.rivals ?? []).find((r) => r.id === 'orca');
+    if (vex && orcaLabel && state.screen !== 'finish' && view !== 'lightsout') {
       const c = carPose(vex.prog, vex.d);
       const gapS = Math.max(0, (vex.prog - state.prog) / Math.max(1, state.speed || 20));
-      vexLabel.visible = true;
-      vexLabel.position.set(c.x, 3.4, c.z);
+      orcaLabel.visible = true;
+      orcaLabel.position.set(c.x, 3.4, c.z);
       // Rebuild the text only when the gap changes by a tenth.
-      const text = `VEX · P1 · +${gapS.toFixed(1)}s`;
-      if (vexLabel.userData.text !== text) {
-        vexLabel.userData.text = text;
+      const text = `ORCA · P1 · +${gapS.toFixed(1)}s`;
+      if (orcaLabel.userData.text !== text) {
+        orcaLabel.userData.text = text;
         const next = makeLabel(text, { fg: '#ff8fa0', border: '#d21f3c' });
-        vexLabel.material.map = next.material.map;
-        vexLabel.material.needsUpdate = true;
-        vexLabel.scale.copy(next.scale);
+        orcaLabel.material.map = next.material.map;
+        orcaLabel.material.needsUpdate = true;
+        orcaLabel.scale.copy(next.scale);
       }
-    } else if (vexLabel) {
-      vexLabel.visible = false;
+    } else if (orcaLabel) {
+      orcaLabel.visible = false;
     }
     // Draft bonus, over our own roof while we sit in the slipstream.
     if (draftLabel) {
@@ -1531,6 +1684,8 @@ export function renderFrame(state, dt, view = 'race') {
 
   // Wet final lap: glossy road, spray off the wheels, confetti over the line.
   if (roadMat) roadMat.roughness = state.raining ? 0.35 : 0.85;
+  // The lighthouse beam sweeps the harbour, slow and steady.
+  if (lighthouseBeam) lighthouseBeam.rotation.y = (performance.now() / 1000) * 0.25;
   if (state.raining && view === 'race' && state.speed > 15 && Math.abs(state.prog - lastSprayS) > 2) {
     lastSprayS = state.prog;
     const c = carPose(state.prog, state.d);

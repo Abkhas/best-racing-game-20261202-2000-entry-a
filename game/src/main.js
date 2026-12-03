@@ -1,9 +1,9 @@
-// EMBERLINE GP — boot + the 1/60 loop + the screens. Title → car select →
+// TIDEWATER GP — boot + the 1/60 loop + the screens. Title → car select →
 // lights → race → finish, R restarts instantly. ?shot=cover|cars|finish|
 // lightsout&seed=N freezes one staged frame for the screenshots and sets
 // window.__shotReady when it has been painted twice.
 
-import { CARS, EVENTS, PERKS, RULE_LINE, SAVE_STATE, formatTime } from './config.js';
+import { CARS, CONTRACTS, EVENTS, GARAGE_PARTS, PERKS, RULE_LINE, SAVE_STATE, SCALE_LINE, formatCredits, formatTime } from './config.js';
 import { createRace, championshipStandings, finishRace, nearestRivalAhead, nearestRivalBehind, sOf, stepRace, fmtLap } from './world.js';
 import { mulberry32 } from './random.js';
 import { cornerAt } from './track.js';
@@ -22,8 +22,11 @@ const input = createInput();
 attachInput(input, window);
 attachMouse(input, canvas);
 
-let state = createRace('ember');
-let selectedCar = 'ember';
+const CAR_IDS = Object.keys(CARS);
+const PERK_IDS = PERKS.map((p) => p.id);
+
+let state = createRace('gale');
+let selectedCar = 'gale';
 let selectedEvent = 'gp';
 let selectedPerk = 'turbo';
 let paused = false;
@@ -35,8 +38,10 @@ function show(id, on) {
 }
 
 // The select screen is built from config.js, not hand-written HTML: the
-// five events with their minimap chips, the three cars, the three perks.
-// One place owns the lists, so the screen and the race can never disagree.
+// five events with their minimap chips, the six garage cars (three locked
+// behind credits), the five garage parts with levels and prices, the active
+// contract, and the three perks. One place owns the lists, so the screen
+// and the race can never disagree.
 function buildSelectScreen() {
   const eventRow = document.getElementById('event-row');
   if (eventRow) {
@@ -61,6 +66,67 @@ function buildSelectScreen() {
       eventRow.append(chip);
       drawEventChip(cv, ev);
     }
+  }
+  const carRow = document.getElementById('car-row');
+  if (carRow) {
+    carRow.innerHTML = '';
+    for (const car of Object.values(CARS)) {
+      const card = document.createElement('div');
+      card.className = `car-card${car.id === selectedCar ? ' selected' : ''}${car.locked ? ' locked' : ''}`;
+      card.dataset.car = car.id;
+      const h = document.createElement('h3');
+      h.textContent = `${car.name} · #${car.number}`;
+      const tag = document.createElement('div');
+      tag.className = 'tag';
+      tag.textContent = car.tag;
+      const blurb = document.createElement('div');
+      blurb.className = 'blurb';
+      blurb.textContent = car.blurb;
+      const stats = document.createElement('div');
+      stats.className = 'stats';
+      stats.innerHTML = `TOP ${car.topKmh} KM/H · ACCEL ${car.accel}<br>GRIP ${car.grip} · DRAFT +${car.draftKmh}`;
+      const bonus = document.createElement('div');
+      bonus.className = 'bonus';
+      bonus.textContent = car.bonus;
+      card.append(h, tag, blurb, stats, bonus);
+      if (car.locked) {
+        const price = document.createElement('div');
+        price.className = 'price';
+        price.textContent = `🔒 ${formatCredits(car.price)} TO UNLOCK`;
+        card.append(price);
+      } else {
+        const key = document.createElement('div');
+        key.className = 'key';
+        key.textContent = `PRESS ${CAR_IDS.indexOf(car.id) + 1}`;
+        card.append(key);
+      }
+      carRow.append(card);
+    }
+  }
+  const garageRow = document.getElementById('garage-row');
+  if (garageRow) {
+    garageRow.innerHTML = '';
+    for (const part of GARAGE_PARTS) {
+      const chip = document.createElement('div');
+      chip.className = 'part-chip';
+      const h = document.createElement('h4');
+      h.textContent = `${part.name} · Lv ${part.level}/${part.max}`;
+      const e = document.createElement('div');
+      e.className = 'effect';
+      e.textContent = part.effect;
+      const p = document.createElement('div');
+      p.className = 'price';
+      p.textContent = `NEXT Lv ${part.level + 1} — ${formatCredits(part.price)}`;
+      chip.append(h, e, p);
+      garageRow.append(chip);
+    }
+  }
+  const contractRow = document.getElementById('contract-row');
+  if (contractRow) {
+    const active = CONTRACTS.find((c) => c.active);
+    contractRow.textContent = active
+      ? `★ ACTIVE CONTRACT — ${active.name} · +${formatCredits(active.payout)} · 9 CONTRACTS · 14 MEDALS`
+      : '';
   }
   const perkRow = document.getElementById('perk-row');
   if (perkRow) {
@@ -100,10 +166,12 @@ function fillFinish() {
   };
   set('finish-head', state.position === 1 ? 'VICTORY!' : `FINISH — P${state.position}`);
   set('finish-time', formatTime(state.raceTimeMs));
-  set('finish-reason', state.position === 1 ? 'OVERTAKE ON THE LAST STRAIGHT' : 'VEX HELD THE LINE — NEXT TIME, PIT LATER');
+  set('finish-reason', state.position === 1 ? 'OVERTAKE ON THE LAST STRAIGHT' : 'ORCA HELD THE LINE — NEXT TIME, BANK EARLIER');
   set('finish-best', `BEST LAP ${fmtLap(state.bestLapMs)}`);
   set('finish-top', `TOP SPEED ${state.topSpeedKmh ?? 0} KM/H`);
-  set('finish-stats', `OVERTAKES ${state.overtakes} · DRAFTS ${state.drafts} · CLEAN SECTORS ${state.cleanSectors}`);
+  set('finish-stats', `OVERTAKES ${state.overtakes} · DRAFTS ${state.drafts} · CHAIN BANKED ×${((state.chainBankedCr ?? 0) / 150).toFixed(1)}`);
+  set('finish-winnings', `WINNINGS ${formatCredits(state.scoreTotal ?? 0)} · BALANCE ${formatCredits(state.balanceAfter ?? state.credits ?? 0)}`);
+  set('finish-feat', state.featUnlocked ? `★ FEAT UNLOCKED — ${state.featUnlocked}` : `CONTRACTS 9 · MEDALS 14 · NEXT: CHAIN ×8`);
   const ledger = document.getElementById('finish-ledger');
   if (ledger && state.scoreLines) {
     ledger.innerHTML = '';
@@ -120,9 +188,9 @@ function fillFinish() {
     const total = document.createElement('div');
     total.className = 'ledger-row ledger-total';
     const a = document.createElement('span');
-    a.textContent = 'SCORE';
+    a.textContent = 'WINNINGS';
     const b = document.createElement('span');
-    b.textContent = String(state.scoreTotal);
+    b.textContent = `${formatCredits(state.scoreTotal)}`;
     total.append(a, b);
     ledger.append(total);
   }
@@ -131,7 +199,7 @@ function fillFinish() {
   if (standings) {
     standings.innerHTML = '';
     const h = document.createElement('h3');
-    h.textContent = state.mode.id === 'cup' ? 'LANTERN CUP · DOUBLE POINTS' : 'CHAMPIONSHIP · ROUND 1/3';
+    h.textContent = state.mode.id === 'cup' ? 'TIDEWATER CUP · DOUBLE POINTS' : 'CHAMPIONSHIP · ROUND 1/3';
     standings.append(h);
     for (const row of championshipStandings(state)) {
       const div = document.createElement('div');
@@ -150,7 +218,7 @@ function fillFinish() {
   if (screen) {
     for (const old of screen.querySelectorAll('.finish-confetti')) old.remove();
     const confRng = mulberry32(777);
-    const colors = ['#ffd23a', '#d8232a', '#f5f0e6', '#19b37a', '#2e7de8', '#ff8fb0'];
+    const colors = ['#ffd23a', '#d8232a', '#f5f0e6', '#00c8b0', '#2e7de8', '#ff8fb0'];
     for (let i = 0; i < 26; i++) {
       const s = document.createElement('span');
       s.className = 'finish-confetti';
@@ -162,6 +230,8 @@ function fillFinish() {
 }
 
 function pickCar(id) {
+  const car = CARS[id];
+  if (!car || car.locked) return; // locked cars stay locked — earn the credits first
   selectedCar = id;
   for (const card of document.querySelectorAll('.car-card')) {
     card.classList.toggle('selected', card.dataset.car === id);
@@ -207,8 +277,8 @@ function frame(now) {
   if (state.screen === 'title') {
     if (inp.confirm) setScreen('cars');
   } else if (state.screen === 'cars') {
-    if (inp.select) pickCar(['ember', 'grip', 'draft'][inp.select - 1]);
-    if (inp.perk) pickPerk(['turbo', 'tyres', 'magnet'][inp.perk - 1]);
+    if (inp.select) pickCar(CAR_IDS[inp.select - 1]);
+    if (inp.perk) pickPerk(PERK_IDS[inp.perk - 1]);
     if (input.mouse?.clicked) {
       input.mouse.clicked = false;
       const mx = input.mouse.x + canvas.getBoundingClientRect().left;
@@ -247,7 +317,7 @@ function frame(now) {
 
   // HUD reads these every frame.
   // Rain arrives on the final lap of the GP and the Cup, and from the
-  // start of the Monsoon Race — visual only, the physics never change.
+  // start of the Storm Monsoon — visual only, the physics never change.
   state.raining = (state.mode.rainFromStart || (state.mode.rainOnFinalLap && state.lap >= state.laps))
     && (state.screen === 'race' || state.screen === 'finish');
   state._ahead = nearestRivalAhead(state);
@@ -274,8 +344,10 @@ function boot() {
   // The rule line, on the title screen, in one sentence.
   const rule = document.getElementById('title-rule');
   if (rule) rule.textContent = RULE_LINE;
+  const scale = document.getElementById('title-scale');
+  if (scale) scale.textContent = SCALE_LINE;
   buildSelectScreen();
-  pickCar('ember');
+  pickCar('gale');
   pickEvent('gp');
   pickPerk('turbo');
 
