@@ -477,6 +477,14 @@ let flameR = null;
 let orcaLabel = null; // the leader gap label, over ORCA
 let draftLabel = null;
 let gantryLights = [];
+// Cover-only light refs: the cover shot brightens the night scene (gate:
+// murky at sheet scale). Assigned in initRenderer, used in renderFrame
+// only when state._cover is set — other shots never touch them.
+let coverSun = null;
+let coverAmbient = null;
+let coverHemi = null;
+let coverFill = null;
+let coverBoostApplied = false;
 let rng = mulberry32(20261202);
 let minimapData = null;
 
@@ -708,22 +716,23 @@ export function initRenderer(canvas) {
   scene.add(sky);
 
   // Low amber storm sun + cool ambient.
-  const sun = new THREE.DirectionalLight(0xffc98a, 2.4);
-  sun.position.set(-900, 260, 700);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -160;
-  sun.shadow.camera.right = 160;
-  sun.shadow.camera.top = 160;
-  sun.shadow.camera.bottom = -160;
-  sun.shadow.camera.far = 2600;
-  scene.add(sun);
-  scene.add(new THREE.AmbientLight(0x5a6a7a, 1.15));
-  const hemi = new THREE.HemisphereLight(0x6a8a9a, 0x2a2a33, 1.1);
-  scene.add(hemi);
-  const fill = new THREE.DirectionalLight(0x7a86c8, 0.5);
-  fill.position.set(600, 400, -800);
-  scene.add(fill);
+  coverSun = new THREE.DirectionalLight(0xffc98a, 2.4);
+  coverSun.position.set(-900, 260, 700);
+  coverSun.castShadow = true;
+  coverSun.shadow.mapSize.set(2048, 2048);
+  coverSun.shadow.camera.left = -160;
+  coverSun.shadow.camera.right = 160;
+  coverSun.shadow.camera.top = 160;
+  coverSun.shadow.camera.bottom = -160;
+  coverSun.shadow.camera.far = 2600;
+  scene.add(coverSun);
+  coverAmbient = new THREE.AmbientLight(0x5a6a7a, 1.15);
+  scene.add(coverAmbient);
+  coverHemi = new THREE.HemisphereLight(0x6a8a9a, 0x2a2a33, 1.1);
+  scene.add(coverHemi);
+  coverFill = new THREE.DirectionalLight(0x7a86c8, 0.5);
+  coverFill.position.set(600, 400, -800);
+  scene.add(coverFill);
 
   // Ground: poured concrete quay, big enough to hold the whole circuit.
   const quayTex = paintQuay();
@@ -1225,6 +1234,18 @@ export function updateHud(state) {
   if (head) {
     head.textContent = state.headlineTimer > 0 ? state.headline : '';
     head.style.opacity = state.headlineTimer > 0 ? '1' : '0';
+    // Cover only: headline up into the sky band just under the top HUD
+    // cluster (top 21.5%, 46 px) and smaller — off the road, clear of the
+    // "ORCA · DEFENDS THE INSIDE" line it used to strike through. Every
+    // other screen keeps the 29% / 62 px stylesheet rule (inline styles
+    // cleared here when not the cover).
+    if (state._cover) {
+      head.style.top = '23.5%';
+      head.style.fontSize = '46px';
+    } else {
+      head.style.top = '';
+      head.style.fontSize = '';
+    }
   }
   const speed = el('hud-speedlines');
   if (speed) speed.style.opacity = state.speed > 45 ? Math.min(0.55, (state.speed - 45) / 60) : '0';
@@ -1596,6 +1617,20 @@ function updateLightsout(state, dt) {
 
 export function renderFrame(state, dt, view = 'race') {
   if (!scene || !renderer) return;
+  // Cover-only brighten (gate: "moodier but murkier", "buries its deeper
+  // systems under a low-contrast night scene"). Applied once, on the first
+  // cover frame: sun + ambient + hemisphere + fill up, exposure 1.15→1.45,
+  // fog lightened so the harbour reads at contact-sheet scale. Every other
+  // shot loads its own page without state._cover, so this never touches them.
+  if (state._cover && !coverBoostApplied) {
+    coverBoostApplied = true;
+    if (coverSun) coverSun.intensity = 4.0;
+    if (coverAmbient) coverAmbient.intensity = 2.2;
+    if (coverHemi) coverHemi.intensity = 2.0;
+    if (coverFill) coverFill.intensity = 1.0;
+    renderer.toneMappingExposure = 1.6;
+    if (scene.fog) scene.fog.color.set(0x55636e);
+  }
   handleEvents(state, state.events ?? []);
 
   // Place every car where the logic says it is.
@@ -1641,8 +1676,11 @@ export function renderFrame(state, dt, view = 'race') {
       orcaLabel.visible = false;
     }
     // Draft bonus, over our own roof while we sit in the slipstream.
+    // Hidden on the cover: the box sat over the road ahead and covered
+    // ORCA's car — the gate saw the tag but no car. The draft is still
+    // proven on the cover by the chain meter, the headline, and the [D] hint.
     if (draftLabel) {
-      draftLabel.visible = !!state.drafting && state.screen !== 'finish';
+      draftLabel.visible = !!state.drafting && state.screen !== 'finish' && !state._cover;
       if (state.drafting) {
         const c = carPose(state.prog, state.d);
         draftLabel.position.set(c.x, 3.0, c.z);

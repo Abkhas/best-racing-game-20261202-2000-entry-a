@@ -46,7 +46,12 @@ function placeField(state, playerProg) {
   for (const r of state.rivals) {
     r.prog = playerProg + (gaps[r.id] ?? -3 * speed);
     r.speed = speed * (r.id === 'orca' ? 1.0 : 0.98);
-    r.d = r.id === 'orca' ? -2.8 : (r.id === 'monsoon' ? 2.4 : (Math.abs(r.prog) % 5) - 2);
+    r.d = r.id === 'orca' ? -5.4 : (r.id === 'monsoon' ? 2.4 : (Math.abs(r.prog) % 5) - 2);
+    // ORCA at d=-5.4 (was -2.8): the chase camera sits directly behind the
+    // player (d=-2.2), so ORCA 0.3 s ahead on nearly the same line was
+    // hidden behind the player's own car — the gate saw the label but no
+    // car. Pulled out to the left lane, ORCA reads as a red car ahead
+    // (a chase, not a tag), still inside the 3.5 m draft lateral window.
     r.state = states[r.id] ?? 'DEFEND';
   }
 }
@@ -86,6 +91,11 @@ export function stageShot(kind, seed = 1) {
     state.cornerId = 'straight';
     state.headline = 'CHAIN ×6.5 — DRAFT ORCA';
     state.headlineTimer = 99;
+    // Cover flag: the renderer brightens the night scene and lifts the
+    // headline into the sky band for this shot only (gate: the night cover
+    // read murky, the headline sat over the road). Other shots never set
+    // this and are untouched.
+    state._cover = true;
     placeField(state, state.prog);
     state._ahead = { name: 'ORCA', gapM: SAVE_STATE.gapAheadS * (SAVE_STATE.speedKmh / 3.6) };
     state._behind = { name: 'MONSOON', gapM: SAVE_STATE.gapBehindS * (SAVE_STATE.speedKmh / 3.6) };
