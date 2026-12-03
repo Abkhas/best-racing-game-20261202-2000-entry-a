@@ -228,3 +228,76 @@ Monsoon rains from the start; sector strip live; season line
   (93,581 B) — all 1280×800, all under the 256 KiB cap.
 - Not done here (parent): bundle, kit-check, duel-gate, submit.
   Target r3 21:00 WIB + final Fri 03:00 WIB; r2 15:00 rides on live v2.
+
+## Deepen r3 — 03 Dec ~13:00 WIB (judge's lever from the r2 gate)
+
+Gate r2 HELD (OpenRouter 0.60, bar >0.65; APINex 0.60 to r2): call 1
+prefers v2's finish arch + car silhouettes; call 2 prefers r2's depth at
+margin 3. Target: the finish shot — a PHYSICAL gantry arch + three cars
+as distinct silhouettes. The r2 builder's "the car cannot be shown
+without a layout redesign" was the thing to do, not accept.
+
+What changed (base: r2 commit 40b5f3c5, branch deepen-r3):
+- Finish panels DOCKED TO THE SIDES (index.html): ledger left,
+  championship right, 330 px each, full-width space-between row. The
+  road stays open between them — the proof keeps every number.
+- Gantry rebuilt as a PHYSICAL ARCH (render.js): 1.6 m posts with foot
+  plates + diagonal braces, truss beam (top/bottom chords, 8 verticals,
+  alternating diagonals), checkered strips framing the red SUNSET COAST
+  board on the chase side, checkered flags on the post tops, floodlight
+  bar on the truss. Finish-line checkers widened 4 m → 6 m.
+- Finish field re-staged (shots.js): VEX 10 m and JUNO 15 m behind the
+  player (was 24 m / 48 m — both behind the 30 m camera, invisible),
+  staggered lanes (EMBER centre, VEX left −3.2, JUNO right +3.0); KATO+
+  pushed behind the camera (40 m+). No printed number contradicts the
+  tighter staging — the finish screen prints no gap; the table is points.
+- Finish camera: 30 m chase, y 4.5, lookAt player y 1.5 (was 12 m, y 5).
+- Roof numbers flipped to read from BEHIND (render.js makeCarMesh):
+  the chase view used to show them upside-down; the cars screen barely
+  shows roofs, so the flip is neutral there and fixes the cover too
+  (cover #7 now reads right side up from the chase cam).
+- Gantry countdown lamps burn GOLD on the finish screen (were four dark
+  blobs under the beam).
+
+Eye-check cycles (6):
+1. Finish v1: three cars visible + arch reads, but JUNO's roof "23"
+   upside-down; KATO not yet in frame; board hidden behind the time.
+2. Finish v2 (camera y 4.5, line 6 m): cars bigger, but KATO intrudes
+   huge bottom-left (4 m ahead of the camera); lamps read as black balls.
+3. Finish v3 (roof flip, KATO pushed, lamps gold): DONE — three
+   distinct silhouettes with plates reading, arch physical, panels
+   intact. Cover + cars re-viewed: no regressions (cover #7 fixed too).
+4. Live finish (CDP, forced final straight): layout holds live — side
+   panels, VICTORY!, cars streaming across under the arch.
+5. Lightsout re-shot: gantry now reads as a truss arch with the board
+   fully visible + 3 amber lamps; grid + HUD unchanged.
+6. Final confirmation of the shipped 03-finish.jpg: as cycle 3.
+
+## Live smoke test r3 — 03 Dec ~13:05 WIB
+
+`/tmp/live-check-r3.mjs` (CDP, 11 checks, ALL PASSED): boot title, Enter
+→ cars screen, REAL mouse clicks select Monsoon + Grip Tyres (the r2
+pointerdown fix holds — a synthetic el.click() does NOT select, it must
+be a real pointerdown; the first script version tested el.click() and
+falsely failed, then the class-based check passed), Enter → countdown,
+throttle held, forced final straight → finish live. Live finish:
+VICTORY!, ledger sums to its own total, 8 standings rows, panels
+side-docked, zero console errors/exceptions.
+
+## Verification (this round)
+
+- `node --check` on all `game/src/*.js` + `node sim.mjs` — ALL CHECKS
+  PASSED (unchanged numbers: ledger 8,640; sectors sum to 1:23.410).
+- Run-gate: `run-gate.py --repo . --entry main.ts --out dossier.json
+  --cmd "node {entry}"` — RUN-GATE PASS as user **nobody**, read-only
+  cwd copy: dossier.json 758,088 B, mode 0644, sha256
+  6752693bc1014922; second nobody run byte-identical (same sha).
+- Screenshots: `screenshots/01-cover.jpg` (105,453 B), `02-cars.jpg`
+  (141,769 B), `03-finish.jpg` (123,588 B), `04-lightsout.jpg`
+  (93,758 B) — all 1280×800, all under the 256 KiB cap.
+- Retest (this round, 13:00): hehe 3/3 again (STD 8.7s, CODE 10.0s,
+  VISION 49.2s) — third straight 3/3 run for hehe; plain
+  deepseek-v4.1-flash also 3/3 this run but slower on vision (58.8s);
+  hore + swift 1/3 (fast-empty STD/VISION). Pick stays hehe.
+- Not done here (parent): bundle, kit-check, duel-gate, submit.
+  Target r3 21:00 WIB + final Fri 03:00 WIB; r2 15:00 rides on live v2.

@@ -92,19 +92,23 @@
   .car-card .stats { font-size: 15px; line-height: 1.6; margin-top: 6px; }
   .car-card .bonus { font-size: 15px; color: #8ff0c0; margin-top: 8px; }
   .car-card .key { margin-top: 12px; font-size: 14px; color: #ffd98a; }
-  #screen-finish { background: linear-gradient(180deg, rgba(20,10,40,0.30) 0%, rgba(20,10,40,0.60) 100%); }
+  #screen-finish { background: linear-gradient(180deg, rgba(20,10,40,0.22) 0%, rgba(20,10,40,0.45) 100%); }
   #finish-checker { position: absolute; top: 0; left: 0; right: 0; height: 26px;
     background: repeating-conic-gradient(#14121a 0 25%, #f5f0e6 0 50%); background-size: 52px 52px; }
   #rain-overlay { position: fixed; inset: 0; pointer-events: none; }
-  #finish-panels { display: flex; gap: 22px; }
-  #finish-standings { width: 460px; background: rgba(20,12,30,0.82); border: 2px solid var(--gold); border-radius: 12px; padding: 12px 20px; font-size: 18px; text-align: left; }
-  #finish-standings h3 { margin: 0 0 8px; font-size: 16px; letter-spacing: 2px; color: var(--gold); text-align: center; }
+  /* r3: the two proof panels dock to the sides, not the centre — the road
+     stays open between them, so the three cars crossing the line and the
+     gantry arch are visible in the middle of the frame. The ledger and the
+     championship table keep every number; they are narrower, not smaller. */
+  #finish-panels { display: flex; justify-content: space-between; width: 100%; padding: 0 16px; box-sizing: border-box; }
+  #finish-standings { width: 330px; background: rgba(20,12,30,0.82); border: 2px solid var(--gold); border-radius: 12px; padding: 10px 16px; font-size: 16px; text-align: left; }
+  #finish-standings h3 { margin: 0 0 8px; font-size: 15px; letter-spacing: 2px; color: var(--gold); text-align: center; }
   .stand-row { display: flex; justify-content: space-between; padding: 3px 0; }
   .stand-row.me { color: var(--gold); font-weight: bold; }
   #finish-head { font-size: 72px; font-weight: bold; color: var(--gold); margin: 0; letter-spacing: 3px; text-shadow: 0 4px 18px rgba(0,0,0,0.8); }
   #finish-time { font-size: 56px; font-weight: bold; color: #fff; margin: 4px 0 0; }
   #finish-reason { font-size: 20px; color: #ffd98a; margin: 6px 0 14px; letter-spacing: 1px; }
-  #finish-ledger { width: 460px; background: rgba(20,12,30,0.82); border: 2px solid var(--gold); border-radius: 12px; padding: 12px 20px; font-size: 18px; }
+  #finish-ledger { width: 330px; background: rgba(20,12,30,0.82); border: 2px solid var(--gold); border-radius: 12px; padding: 10px 16px; font-size: 16px; }
   .ledger-row { display: flex; justify-content: space-between; padding: 4px 0; }
   .ledger-total { border-top: 2px solid var(--gold); margin-top: 6px; padding-top: 8px; font-weight: bold; color: var(--gold); font-size: 22px; }
   #finish-meta { font-size: 17px; margin-top: 14px; line-height: 1.6; }

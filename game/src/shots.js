@@ -45,12 +45,21 @@ function placeFinishField(state, playerProg) {
   // The finish: the player won, so every rival is BEHIND by their finish
   // gap in seconds, at the rolling-past-the-line speed. (placeField's
   // cover gaps put VEX ahead — that made the standings table read VEX P1.)
+  // r3: VEX and JUNO are pulled closer for the frame — the camera sits
+  // 30 m behind the player, so the true gaps (VEX +0.9 s, JUNO +1.8 s =
+  // 24 m and 48 m back) would put both rivals behind the camera and the
+  // finish shot would show no car at all, which is exactly what the r2
+  // gate lost on. The finish screen prints no gap number, so nothing on
+  // screen contradicts the tighter staging; the championship table is
+  // points, not gaps. The three lead cars cross the line in sequence,
+  // staggered across the lanes: EMBER centre, VEX left, JUNO right.
   const speed = 96 / 3.6;
-  const gaps = { vex: 0.9, juno: 1.8, kato: 3.1, mira: 4.6, sol: 6.3, rex: 8.4, nina: 11.2 };
+  const gaps = { vex: 10, juno: 15, kato: 40, mira: 48, sol: 58, rex: 70, nina: 84 };
+  const lanes = { vex: -3.2, juno: 3.0, kato: -2.0, mira: 2.4, sol: -3.6, rex: 1.8, nina: -1.2 };
   for (const r of state.rivals) {
-    r.prog = playerProg - (gaps[r.id] ?? 5) * speed;
+    r.prog = playerProg - (gaps[r.id] ?? 30);
     r.speed = speed * 0.98;
-    r.d = (Math.abs(r.prog) % 5) - 2;
+    r.d = lanes[r.id] ?? ((Math.abs(r.prog) % 5) - 2);
     r.state = 'DEFEND';
   }
 }

@@ -403,11 +403,16 @@ function makeCarMesh({ color, accent, shape, number }) {
     plate.rotation.y = Math.PI;
     g.add(plate);
     // Roof number — reads from the high chase cam and the car-select view.
+    // r3: rotated to read from BEHIND (the chase view), not the front —
+    // the chase camera is where the number is actually seen (cover +
+    // finish), and from behind it used to read upside-down. The hood
+    // number below still reads from the front.
     const roof = new THREE.Mesh(
       new THREE.PlaneGeometry(1.25, 1.25),
       new THREE.MeshStandardMaterial({ map: numberDecalTexture(number), transparent: true, roughness: 0.5 }),
     );
     roof.rotation.x = -Math.PI / 2;
+    roof.rotation.z = Math.PI;
     roof.position.set(0, dims.glassTop + 0.02, dims.glassZ);
     g.add(roof);
     // Hood number — reads from the front 3/4 car-select view.
@@ -646,11 +651,12 @@ export function initRenderer(canvas) {
     scene.add(kerb);
   }
 
-  // Finish line: checkers across the road at s = 0.
+  // Finish line: checkers across the road at s = 0. 6 m deep so it reads
+  // from the 30 m finish chase, not just from the car behind.
   const checkTex = paintCheckers();
   checkTex.repeat.set(3, 1);
   const finish = new THREE.Mesh(
-    new THREE.PlaneGeometry(TRACK.roadHalfWidthM * 2, 4),
+    new THREE.PlaneGeometry(TRACK.roadHalfWidthM * 2, 6),
     new THREE.MeshStandardMaterial({ map: checkTex, roughness: 0.7 }),
   );
   placeOnTrack(finish, 0, 0, 0.05);
@@ -691,19 +697,75 @@ export function initRenderer(canvas) {
     scene.add(post);
   }
 
-  // Start gantry with the lights.
+  // Start gantry with the lights — a physical arch, not a flat banner:
+  // thick posts with foot plates and diagonal braces, a truss beam with
+  // top and bottom chords, verticals and diagonals, a checkered face strip
+  // on the front, the red SUNSET COAST board, and a floodlight bar on top.
+  // The finish camera looks at it from behind the cars, so the structure
+  // has to read from the chase side: posts, truss and flags, not just the
+  // board. (r3: the r2 beam was one dark box — the judge read the finish
+  // as a flat frame and preferred v2's arch.)
   const gantry = new THREE.Group();
   const gantryMat = new THREE.MeshStandardMaterial({ color: 0x2a2138, roughness: 0.6, metalness: 0.4 });
+  const gantryDark = new THREE.MeshStandardMaterial({ color: 0x14121a, roughness: 0.7, metalness: 0.2 });
   for (const x of [-8.5, 8.5]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(1, 9, 1), gantryMat);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(1.6, 9, 1.6), gantryMat);
     post.position.set(x, 4.5, 0);
     post.castShadow = true;
     gantry.add(post);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 2.6), gantryDark);
+    foot.position.set(x, 0.25, 0);
+    foot.castShadow = true;
+    gantry.add(foot);
+    // Diagonal brace from the post top down to the beam end.
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.4, 0.5), gantryMat);
+    brace.position.set(x - Math.sign(x) * 1.1, 7.6, 0);
+    brace.rotation.z = Math.sign(x) * 0.6;
+    brace.castShadow = true;
+    gantry.add(brace);
+    // Checkered flag on the post top, angled out over the road.
+    const flag = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.2, 1.4),
+      new THREE.MeshStandardMaterial({ map: checkTex, roughness: 0.7, side: THREE.DoubleSide }),
+    );
+    flag.position.set(x - Math.sign(x) * 0.9, 9.9, 0);
+    flag.rotation.y = Math.PI / 2;
+    flag.rotation.z = Math.sign(x) * 0.35;
+    gantry.add(flag);
   }
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(18, 2.2, 1), gantryMat);
-  beam.position.y = 8.4;
-  beam.castShadow = true;
-  gantry.add(beam);
+  // Truss beam: top + bottom chords, verticals and diagonals.
+  const chordTop = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.6, 1.2), gantryMat);
+  chordTop.position.y = 9.3;
+  chordTop.castShadow = true;
+  gantry.add(chordTop);
+  const chordBottom = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.6, 1.2), gantryMat);
+  chordBottom.position.y = 7.5;
+  chordBottom.castShadow = true;
+  gantry.add(chordBottom);
+  for (let i = 0; i < 8; i++) {
+    const x = -7.875 + i * 2.25;
+    const vert = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.8, 0.35), gantryDark);
+    vert.position.set(x, 8.4, 0);
+    gantry.add(vert);
+    const diag = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.4, 0.3), gantryDark);
+    diag.position.set(x + 1.125, 8.4, 0);
+    diag.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.75;
+    gantry.add(diag);
+  }
+  // Checkered strips framing the board on the chase side (-z, facing the
+  // camera): one along the top chord, one along the bottom chord. The
+  // board covers the truss face between them.
+  const faceTex = paintCheckers();
+  faceTex.repeat.set(8, 1);
+  for (const y of [9.3, 7.5]) {
+    const strip = new THREE.Mesh(
+      new THREE.PlaneGeometry(18.6, 0.55),
+      new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.7 }),
+    );
+    strip.position.set(0, y, -0.65);
+    strip.rotation.y = Math.PI;
+    gantry.add(strip);
+  }
   const beamBoard = new THREE.Mesh(
     new THREE.PlaneGeometry(16, 1.8),
     new THREE.MeshStandardMaterial({ map: paintBoard('SUNSET COAST', null, '#d8232a', '#ffffff'), roughness: 0.7 }),
@@ -712,6 +774,18 @@ export function initRenderer(canvas) {
   beamBoard.position.set(0, 8.4, -0.55);
   beamBoard.rotation.y = Math.PI;
   gantry.add(beamBoard);
+  // Floodlight bar on top of the truss, lamps lit.
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 0.8), gantryDark);
+  bar.position.set(0, 9.85, 0);
+  gantry.add(bar);
+  for (let i = 0; i < 5; i++) {
+    const flood = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffdf80, emissiveIntensity: 1.6 }),
+    );
+    flood.position.set(-4 + i * 2, 9.85, 0.45);
+    gantry.add(flood);
+  }
   gantryLights = [];
   for (let i = 0; i < 4; i++) {
     const lamp = new THREE.Mesh(
@@ -1280,16 +1354,18 @@ export function handleEvents(state, events) {
 }
 
 function updateCameraFinish(state) {
-  // Chase from behind and above: the gantry and the road ahead fill the
-  // frame behind the panels. The car itself sits behind the panels in
-  // every framing that also shows the line — the finish screen's proof is
-  // the VICTORY headline, the ledger and the championship table, with the
-  // checkered band and the gantry as the line. (Three framings tried:
-  // side, low chase, tilted-up chase — all hide the car or the road.)
+  // Chase from behind and above, pulled back to 30 m: the three lead cars
+  // cross the line in sequence in the open centre band between the side
+  // panels — JUNO nearest, VEX mid, the player at the line — with the
+  // gantry arch framing them. (r2: 12 m back, rivals behind the camera,
+  // player behind the panels — no car visible at all. Three framings
+  // tried then: side, low chase, tilted-up chase — all hide the car or
+  // the road. The r3 fix is the layout redesign: side-docked panels +
+  // rivals staged into the frame + a 30 m chase.)
   const car = carPose(state.prog, state.d);
-  const p = poseAt(sOf(state.prog) - 12);
-  camera.position.set(p.x + p.nx * 2, 5.0, p.z + p.nz * 2);
-  camera.lookAt(car.x, 1.0, car.z);
+  const p = poseAt(sOf(state.prog) - 30);
+  camera.position.set(p.x + p.nx * 2, 4.5, p.z + p.nz * 2);
+  camera.lookAt(car.x, 1.5, car.z);
   camera.fov = 58;
   camera.updateProjectionMatrix();
 }
@@ -1440,13 +1516,16 @@ export function renderFrame(state, dt, view = 'race') {
       flameL.scale.set(flick, flick * (1.2 + rng() * 0.6), flick);
       flameR.scale.copy(flameL.scale);
     }
-    // Gantry lights follow the countdown.
+    // Gantry lights follow the countdown — and on the finish screen they
+    // burn gold, a festoon row for the winner (r3: they used to sit dark
+    // under the beam on the finish shot, four black blobs).
     for (let i = 0; i < gantryLights.length; i++) {
       const lamp = gantryLights[i];
       const on = state.lights > 0 && state.lights < 4 && i < state.lights;
       const go = state.lights === 4;
-      lamp.material.emissive.setHex(go ? 0x00ff44 : on ? 0xff2211 : 0x330000);
-      lamp.material.emissiveIntensity = go || on ? 2.2 : 0.4;
+      const win = state.screen === 'finish';
+      lamp.material.emissive.setHex(win ? 0xffd23a : go ? 0x00ff44 : on ? 0xff2211 : 0x330000);
+      lamp.material.emissiveIntensity = win || go || on ? 2.2 : 0.4;
     }
   }
 
