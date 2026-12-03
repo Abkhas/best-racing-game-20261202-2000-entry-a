@@ -104,6 +104,16 @@ function fillFinish() {
   set('finish-best', `BEST LAP ${fmtLap(state.bestLapMs)}`);
   set('finish-top', `TOP SPEED ${state.topSpeedKmh ?? 0} KM/H`);
   set('finish-stats', `OVERTAKES ${state.overtakes} · DRAFTS ${state.drafts} · CLEAN SECTORS ${state.cleanSectors}`);
+  // The economy settles on the proof screen: winnings, balance, next
+  // unlock — the season's money, next to the score.
+  const econ = document.getElementById('finish-economy');
+  if (econ && state.winningsCr != null) {
+    const toGo = state.toGoCr ?? 0;
+    const next = toGo > 0
+      ? `NEXT: ${state.nextUnlockName} ${state.nextUnlockCr.toLocaleString('en-US')} CR — ${toGo.toLocaleString('en-US')} CR TO GO`
+      : `NEXT: ${state.nextUnlockName} — UNLOCKED`;
+    econ.textContent = `WINNINGS ${state.winningsCr.toLocaleString('en-US')} CR · BALANCE ${state.balanceCr.toLocaleString('en-US')} CR · ${next}`;
+  }
   const ledger = document.getElementById('finish-ledger');
   if (ledger && state.scoreLines) {
     ledger.innerHTML = '';

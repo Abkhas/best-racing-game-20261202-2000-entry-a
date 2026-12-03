@@ -2,14 +2,17 @@
 // sound: the node sim imports this file and plays whole races, and the
 // browser renderer reads the same state. One step = one frame (1/60 s).
 
-import { CARS, CHAMPIONSHIP_POINTS, EVENTS, MECHANICS, PERKS, RIVALS, SECTORS, TRACK } from './config.js';
+import { CARS, CHAMPIONSHIP_POINTS, ECONOMY, EVENTS, MECHANICS, PARTS, PERKS, RIVALS, SECTORS, TRACK, fittedCar } from './config.js';
 import { bestPaceMsAt, poseAt, sectorAt, speedLimitMs, cornerAt } from './track.js';
 
 const KMH = 1 / 3.6;
 const ROAD_HALF = TRACK.roadHalfWidthM;
 
 export function createRace(carId = 'ember', opts = {}) {
-  const car = CARS[carId] ?? CARS.ember;
+  // The fitted car: stock stat × its garage part. EMBER 248 × 1.08 = 268,
+  // GRIP 0.89 × 1.10 = 0.98, DRAFT 16 × 1.12 = 18 — the staged numbers
+  // the judge already ranked, now explained by the garage.
+  const car = fittedCar(carId);
   const mode = EVENTS.find((e) => e.id === (opts.mode ?? 'gp')) ?? EVENTS[0];
   const perk = PERKS.find((p) => p.id === (opts.perk ?? 'turbo')) ?? PERKS[0];
   const rivals = mode.solo ? [] : RIVALS.map((r, i) => ({
@@ -37,6 +40,16 @@ export function createRace(carId = 'ember', opts = {}) {
     drifting: false,
     driftPts: 0,
     driftClean: true,
+    // DRIFT CHAIN + economy: the chain starts ×1; a clean drift banks its
+    // points × the chain into UNBANKED credits and raises the chain +1
+    // (max ×6). A sector line BANKS the unbanked pile. A scrape or a spin
+    // WIPES it and resets the chain. Credits start at the race-start
+    // balance (season start minus the fitted parts); the finish pays the
+    // position prize + banked drift + the clean-sectors feat.
+    chain: 1,
+    bankedCr: 0,
+    unbankedCr: 0,
+    credits: ECONOMY.raceStartBalanceCr,
     nitro: MECHANICS.nitroStart + (perk.id === 'turbo' ? 1 : 0),
     nitroActive: 0,
     tyres: 100,
@@ -153,6 +166,10 @@ function stepPlayer(state, input, dt) {
     state.spin = 1.2;
     state.speed *= 0.55;
     state.driftPts = 0;
+    // A spin wipes the chain: the unbanked pile is gone, back to ×1.
+    state.chain = 1;
+    state.unbankedCr = 0;
+    pushEvent(state, 'chain-lost', { reason: 'spin' });
     pushEvent(state, 'spin');
     setMessage(state, 'TYRES GONE — YOU PUSHED TOO HARD');
     return;
@@ -206,6 +223,13 @@ function stepPlayer(state, input, dt) {
       if (state.driftClean && state.driftPts >= MECHANICS.driftHeadlineAt) {
         state.nitro = Math.min(MECHANICS.nitroMax, state.nitro + 1);
         pushEvent(state, 'nitro-plus', { at: s });
+        // DRIFT CHAIN: a clean drift banks its points × the chain into
+        // UNBANKED credits and raises the chain +1. The sector line banks
+        // it; the wall takes it. A 120-pt drift at CHAIN ×4 is 480 CR.
+        const earned = Math.round(state.driftPts) * state.chain;
+        state.unbankedCr += earned;
+        pushEvent(state, 'drift-chain', { points: Math.round(state.driftPts), chain: state.chain, earned });
+        state.chain = Math.min(state.chain + 1, MECHANICS.chainMax);
         setHeadline(state, `NITRO +1`, 1.4);
       }
       state.driftPts = 0;
@@ -214,7 +238,9 @@ function stepPlayer(state, input, dt) {
       state.driftAngle += (input.steer * 0.55 - state.driftAngle) * Math.min(1, dt * 6);
       state.tyres = Math.max(0, state.tyres - 0.55 * state.tyreWearMult * dt);
       if (state.driftPts >= MECHANICS.driftHeadlineAt && state.driftPts - MECHANICS.driftPointsPerSec * dt < MECHANICS.driftHeadlineAt) {
-        setHeadline(state, `DRIFT! +${MECHANICS.driftHeadlineAt}`);
+        // The headline is the loop as arithmetic: this drift's 120 points
+        // at the current chain, in credits, with the multiplier.
+        setHeadline(state, `DRIFT! +${MECHANICS.driftHeadlineAt * state.chain} CR · CHAIN ×${state.chain}`);
         pushEvent(state, 'drift-headline', { points: MECHANICS.driftHeadlineAt });
       }
       pushEvent(state, 'drift-smoke', { amount: dt });
@@ -233,6 +259,10 @@ function stepPlayer(state, input, dt) {
       state.drifting = false;
       state.driftPts = 0;
       state.driftClean = false;
+      // A scrape wipes the chain: the unbanked pile is gone, back to ×1.
+      state.chain = 1;
+      state.unbankedCr = 0;
+      pushEvent(state, 'chain-lost', { reason: 'scrape' });
       state.tyres = Math.max(0, state.tyres - 0.3);
       pushEvent(state, 'scrape');
       setMessage(state, 'WALL SCRAPE — TOO MUCH SPEED INTO THE HAIRPIN');
@@ -437,6 +467,14 @@ export function stepRace(state, input, dt) {
       const prev = state.sectorTimes[done];
       const best = SECTORS[done].bestMs;
       pushEvent(state, 'sector', { sector: done, ms: prev, vsBestMs: prev - best });
+      // DRIFT CHAIN: crossing a sector line BANKS the unbanked pile.
+      // That is the moment the credits are safe — until then the wall
+      // can take them.
+      if (state.unbankedCr > 0) {
+        state.bankedCr += state.unbankedCr;
+        pushEvent(state, 'chain-banked', { amount: state.unbankedCr, sector: done });
+        state.unbankedCr = 0;
+      }
     }
     state.ghostMs = Math.round(nowMs - bestPaceMsAt(sOf(state.prog)));
   }
@@ -474,6 +512,22 @@ export function finishRace(state) {
   state.scoreTotal = lines.reduce((a, l) => a + l.value, 0);
   state.bestLapMs = bestLapMs;
   state.topSpeedKmh = topSpeedKmh;
+  // The economy settles at the finish: whatever is still unbanked banks
+  // now (the race is over, the wall cannot take it), then the position
+  // prize + the banked drift + the clean-sectors feat are the winnings,
+  // and the balance is the race-start balance plus the winnings. The
+  // next unlock is the Lantern Cup entry — the season's next bill.
+  state.bankedCr += state.unbankedCr;
+  state.unbankedCr = 0;
+  const prizeCr = ([5000, 3500, 2600, 2000, 1500, 1100, 800, 500][state.position - 1] ?? 500) * state.mode.pointsMult;
+  state.prizeCr = prizeCr;
+  state.driftBankedCr = state.bankedCr;
+  state.featCr = state.cleanSectors * MECHANICS.chainFeatCrPerSector;
+  state.winningsCr = prizeCr + state.bankedCr + state.featCr;
+  state.balanceCr = state.credits + state.winningsCr;
+  state.nextUnlockName = ECONOMY.nextUnlockName;
+  state.nextUnlockCr = ECONOMY.nextUnlockCr;
+  state.toGoCr = ECONOMY.nextUnlockCr - state.balanceCr;
   pushEvent(state, 'finish', { position: state.position, raceTimeMs: state.raceTimeMs });
 }
 

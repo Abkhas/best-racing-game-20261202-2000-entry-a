@@ -22,22 +22,36 @@ function autopilot(state) {
   let want = Math.min(limit, ahead);
   const corner = cornerAt(s);
   const cornerAhead = cornerAt(s + Math.max(40, state.speed * 1.4));
+  const approachingHairpin = cornerAhead.id === 'hairpin' && corner.id !== 'hairpin';
+  const inHairpin = corner.id === 'hairpin';
   // The hairpin is taken sideways: brake to ~105 km/h, throw it in, drift.
   // Never brake for it down to the 68 limit on the approach.
-  if (corner.id === 'hairpin' || cornerAhead.id === 'hairpin') want = Math.max(want, 29);
+  if (inHairpin || approachingHairpin) want = Math.max(want, 29);
   const input = { throttle: false, brake: false, steer: 0, nitro: false, pit: false };
   if (state.screen === 'countdown') return input; // never jump the lights
   const speedKmh = state.speed * 3.6;
   if (speedKmh > want * 3.6 + 4) input.brake = true;
   else input.throttle = true;
-  // Steer toward the inside of the corner, drift the hairpin.
-  const inside = corner.id === 'hairpin' ? -3 : corner.id === 's-curves' ? -2 : 0;
-  const err = inside - state.d;
-  input.steer = Math.max(-1, Math.min(1, err * 0.4));
-  if (corner.id === 'hairpin' && speedKmh > MECHANICS.driftMinKmh) {
-    input.steer = -0.9; // throw it sideways through the hairpin
+  // The drift needs lateral room, and the old autopilot never completed
+  // one: it entered the hairpin at ~76 km/h (below the 85 drift minimum)
+  // and from the inside line, where a slide hits the wall in half a
+  // second — before 120 points. A real driver enters from the OUTSIDE
+  // (d +4.5) and throws it in on the approach, sliding across the road
+  // to the inside. One clean slide per hairpin pass: throw it in only on
+  // the approach, catch it at d −4, then drive the corner normally.
+  if (approachingHairpin && speedKmh > MECHANICS.driftMinKmh && state.d > 2) {
+    input.steer = -0.9; // throw it sideways — the slide starts in the blend
     input.throttle = true;
     input.brake = false;
+  } else if (inHairpin && state.drifting && state.d < -4) {
+    input.steer = 0; // catch the slide at the inside wall — end it clean
+    input.throttle = true;
+  } else {
+    // Steer toward the racing line: outside for the hairpin entry, the
+    // inside of the corner once past it, the S-curves' inside.
+    const inside = approachingHairpin ? 4.5 : inHairpin ? -3 : corner.id === 's-curves' ? -2 : 0;
+    const err = inside - state.d;
+    input.steer = Math.max(-1, Math.min(1, err * 0.4));
   }
   // Nitro on the last straight, when the win is in reach.
   const lap = lapOf(state.prog);
@@ -231,7 +245,74 @@ for (const carId of ['grip', 'draft']) {
 check('EMBER top speed beats GRIP top speed', CARS.ember.topKmh > CARS.grip.topKmh, `${CARS.ember.topKmh} vs ${CARS.grip.topKmh}`);
 check('DRAFT slipstream beats EMBER slipstream', CARS.draft.draftKmh > CARS.ember.draftKmh, `+${CARS.draft.draftKmh} vs +${CARS.ember.draftKmh}`);
 
-// --- 12. Sectors, ghost, events, perks -------------------------------------
+// --- 12. Economy + DRIFT CHAIN (deepen-final) ---------------------------
+{
+  const cfg = await import('./game/src/config.js');
+  const ECO2 = cfg.ECONOMY;
+  const FS2 = cfg.FINISH_STATE;
+  const PARTS2 = cfg.PARTS;
+  const SS2 = cfg.SAVE_STATE;
+  const owned = PARTS2.filter((p) => p.owned);
+  const partsCost = owned.reduce((a, p) => a + p.priceCr, 0);
+  check('garage parts cost 2,800 CR', partsCost === 2800, `parts=${partsCost}`);
+  check('season start minus parts is the race-start balance', ECO2.seasonStartCr - partsCost === ECO2.raceStartBalanceCr, `${ECO2.seasonStartCr}−${partsCost}=${ECO2.raceStartBalanceCr}`);
+  check('race start + cover banked is the cover balance', ECO2.raceStartBalanceCr + ECO2.coverBankedCr === ECO2.coverBalanceCr, `${ECO2.raceStartBalanceCr}+${ECO2.coverBankedCr}=${ECO2.coverBalanceCr}`);
+  check('cover banked + at-risk is the finish drift total', ECO2.coverBankedCr + ECO2.coverAtRiskCr === ECO2.finishDriftBankedCr, `${ECO2.coverBankedCr}+${ECO2.coverAtRiskCr}=${ECO2.finishDriftBankedCr}`);
+  check('at-risk is 120 pts × CHAIN ×4', ECO2.coverAtRiskCr === 120 * SS2.chain, `${ECO2.coverAtRiskCr} = 120×${SS2.chain}`);
+  check('finish winnings sum (prize + drift + feat)', ECO2.finishPrizeCr + ECO2.finishDriftBankedCr + ECO2.finishFeatCr === ECO2.finishWinningsCr, `${ECO2.finishPrizeCr}+${ECO2.finishDriftBankedCr}+${ECO2.finishFeatCr}=${ECO2.finishWinningsCr}`);
+  check('race start + winnings is the finish balance', ECO2.raceStartBalanceCr + ECO2.finishWinningsCr === ECO2.finishBalanceCr, `${ECO2.raceStartBalanceCr}+${ECO2.finishWinningsCr}=${ECO2.finishBalanceCr}`);
+  check('next unlock minus balance is the to-go', ECO2.nextUnlockCr - ECO2.finishBalanceCr === ECO2.nextUnlockToGoCr, `${ECO2.nextUnlockCr}−${ECO2.finishBalanceCr}=${ECO2.nextUnlockToGoCr}`);
+  check('feat is 8 clean sectors × 75 CR', ECO2.finishFeatCr === FS2.cleanSectors * 75, `${ECO2.finishFeatCr} = ${FS2.cleanSectors}×75`);
+  // Fitted cars are the staged numbers: stock × part = ranked value.
+  const { fittedCar } = cfg;
+  check('EMBER fitted top is 268 (248 × 1.08)', Math.abs(fittedCar('ember').topKmh - 268) < 1, `top=${fittedCar('ember').topKmh.toFixed(1)}`);
+  check('GRIP fitted grip is 0.98 (0.89 × 1.10)', Math.abs(fittedCar('grip').grip - 0.98) < 0.005, `grip=${fittedCar('grip').grip.toFixed(3)}`);
+  check('DRAFT fitted draft is 18 (16 × 1.12)', Math.abs(fittedCar('draft').draftKmh - 18) < 0.5, `draft=${fittedCar('draft').draftKmh.toFixed(1)}`);
+  // (a) A clean drift banks its points × the chain and raises the chain.
+  const s9 = createRace('ember');
+  s9.screen = 'race';
+  s9.lights = 4;
+  s9.prog = 0.35 * TRACK.lengthM;
+  s9.speed = 30;
+  s9.drifting = true;
+  s9.driftPts = 150;
+  s9.driftClean = true;
+  stepRace(s9, { throttle: true, brake: false, steer: 0, nitro: false, pit: false }, 1 / 60);
+  check('clean drift banks 150 pts × CHAIN ×1 and raises the chain', s9.unbankedCr === 150 && s9.chain === 2, `unbanked=${s9.unbankedCr}, chain=×${s9.chain}`);
+  // (b) Crossing a sector line banks the unbanked pile.
+  const s10 = createRace('ember');
+  s10.screen = 'race';
+  s10.lights = 4;
+  s10.prog = 1670; // 10 m before the S1→S2 line at 1680
+  s10.speed = 18;
+  s10.time = 30;
+  s10.unbankedCr = 500;
+  let banked = false;
+  for (let i = 0; i < 60 * 3; i++) {
+    stepRace(s10, { throttle: true, brake: false, steer: 0, nitro: false, pit: false }, 1 / 60);
+    if (s10.bankedCr === 500 && s10.unbankedCr === 0) { banked = true; break; }
+    if (s10.screen !== 'race') break;
+  }
+  check('sector line banks the unbanked pile', banked, `banked=${s10.bankedCr}, unbanked=${s10.unbankedCr}`);
+  // (c) A scrape wipes the unbanked pile and resets the chain.
+  const s11 = createRace('ember');
+  s11.screen = 'race';
+  s11.lights = 4;
+  s11.prog = 0.35 * TRACK.lengthM;
+  s11.speed = 20;
+  s11.d = 6.5; // past the wall line
+  s11.chain = 4;
+  s11.unbankedCr = 300;
+  stepRace(s11, { throttle: true, brake: false, steer: 0, nitro: false, pit: false }, 1 / 60);
+  check('scrape wipes unbanked and resets the chain to ×1', s11.chain === 1 && s11.unbankedCr === 0, `chain=×${s11.chain}, unbanked=${s11.unbankedCr}`);
+  // (d) A full race settles its own economy: balance = start + winnings.
+  const live = state;
+  check('live winnings sum (prize + banked + feat)', live.winningsCr === live.prizeCr + live.driftBankedCr + live.featCr, `winnings=${live.winningsCr} = ${live.prizeCr}+${live.driftBankedCr}+${live.featCr}`);
+  check('live balance is start + winnings', live.balanceCr === ECO2.raceStartBalanceCr + live.winningsCr, `balance=${live.balanceCr}`);
+  check('live race banks drift credits', live.driftBankedCr > 0, `banked=${live.driftBankedCr} CR`);
+}
+
+// --- 13. Sectors, ghost, events, perks -------------------------------------
 {
   const sectorSum = SECTORS.reduce((a, s) => a + s.bestMs, 0);
   check('sector bests sum to the best lap 1:23.410', sectorSum === FINISH_STATE.bestLapMs, `sum=${sectorSum}ms`);

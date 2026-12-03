@@ -2,7 +2,7 @@
 // race: the cover is lap 2 mid-drift, the finish is the proof, the start is
 // the lights. Every number comes from config.js — nothing is invented here.
 
-import { CARS, FINISH_STATE, LEDGER, MECHANICS, SAVE_STATE, SCORE_TOTAL, TRACK, formatTime } from './config.js';
+import { CARS, ECONOMY, FINISH_STATE, LEDGER, MECHANICS, SAVE_STATE, SCORE_TOTAL, TRACK, formatTime } from './config.js';
 import { cornerMidS } from './track.js';
 import { createRace, sOf } from './world.js';
 import { cornerAt } from './track.js';
@@ -24,20 +24,30 @@ function baseRace(carId = 'ember') {
   state.ghostMs = SAVE_STATE.ghostMs;
   state.sectorIndex = SAVE_STATE.sectorIndex;
   state.sectorTimes = [];
+  // DRIFT CHAIN + economy, from the same save state as the HUD prints.
+  state.chain = SAVE_STATE.chain;
+  state.bankedCr = SAVE_STATE.bankedCr;
+  state.unbankedCr = SAVE_STATE.atRiskCr;
+  state.credits = ECONOMY.raceStartBalanceCr;
   state.message = '';
   state.messageTimer = 0;
   return state;
 }
 
 function placeField(state, playerProg) {
-  // VEX gapAheadS ahead, JUNO gapBehindS behind, the rest spread down the lap.
+  // Three-wide into the hairpin: VEX 0.2 s ahead on the right defending,
+  // JUNO 0.1 s ahead on the left attacking, KATO 0.4 s behind chasing.
+  // Both rivals are 7–14 m ahead of the player — big in the chase frame
+  // with readable name tags — not the tiny rectangle the old cover showed.
   const speed = SAVE_STATE.speedKmh / 3.6;
-  const gaps = { vex: SAVE_STATE.gapAheadS * speed, juno: -SAVE_STATE.gapBehindS * speed, kato: -1.1 * speed, mira: -2.4 * speed, sol: -4.2 * speed, rex: -6.8 * speed, nina: -9.5 * speed };
+  const gaps = { vex: SAVE_STATE.gapAheadS * speed, juno: SAVE_STATE.gapJunoS * speed, kato: -SAVE_STATE.gapBehindS * speed, mira: -2.4 * speed, sol: -4.2 * speed, rex: -6.8 * speed, nina: -9.5 * speed };
+  const lanes = { vex: 2.8, juno: -3.0, kato: -2.0, mira: 2.4, sol: -3.6, rex: 1.8, nina: -1.2 };
+  const states = { vex: 'DEFEND', juno: 'AGGRESSIVE', kato: 'CHASE' };
   for (const r of state.rivals) {
     r.prog = playerProg + (gaps[r.id] ?? -3 * speed);
     r.speed = speed * (r.id === 'vex' ? 1.0 : 0.98);
-    r.d = r.id === 'vex' ? -3.2 : (r.id === 'juno' ? 2.2 : (Math.abs(r.prog) % 5) - 2);
-    r.state = 'DEFEND';
+    r.d = lanes[r.id] ?? ((Math.abs(r.prog) % 5) - 2);
+    r.state = states[r.id] ?? 'DEFEND';
   }
 }
 
@@ -75,11 +85,11 @@ export function stageShot(kind, seed = 1) {
     state.driftAngle = 0.42;
     state.driftClean = true;
     state.cornerId = 'hairpin';
-    state.headline = 'DRIFT! +120';
+    state.headline = 'DRIFT! +480 CR';
     state.headlineTimer = 99;
     placeField(state, state.prog);
     state._ahead = { name: 'VEX', gapM: SAVE_STATE.gapAheadS * (SAVE_STATE.speedKmh / 3.6) };
-    state._behind = { name: 'JUNO', gapM: SAVE_STATE.gapBehindS * (SAVE_STATE.speedKmh / 3.6) };
+    state._behind = { name: 'KATO', gapM: SAVE_STATE.gapBehindS * (SAVE_STATE.speedKmh / 3.6) };
     state._corner = cornerAt(sOf(state.prog));
     state.raining = false;
     // A drift already in progress: smoke hanging behind the car.
@@ -124,6 +134,20 @@ export function stageShot(kind, seed = 1) {
     state.scoreTotal = SCORE_TOTAL;
     state.nitro = 0;
     state.tyres = 61;
+    // The economy settles on the proof screen: the last 480 banked, the
+    // P1 prize, the clean-sectors feat — winnings, balance, next unlock.
+    state.chain = FINISH_STATE.chain;
+    state.bankedCr = FINISH_STATE.bankedCr;
+    state.unbankedCr = 0;
+    state.credits = ECONOMY.raceStartBalanceCr;
+    state.prizeCr = FINISH_STATE.prizeCr;
+    state.driftBankedCr = FINISH_STATE.driftBankedCr;
+    state.featCr = FINISH_STATE.featCr;
+    state.winningsCr = FINISH_STATE.winningsCr;
+    state.balanceCr = FINISH_STATE.balanceCr;
+    state.nextUnlockName = FINISH_STATE.nextUnlockName;
+    state.nextUnlockCr = FINISH_STATE.nextUnlockCr;
+    state.toGoCr = FINISH_STATE.toGoCr;
     state.headline = 'FINISH — P1';
     state.headlineTimer = 0; // the finish panel carries the headline
     placeFinishField(state, state.prog);
@@ -152,9 +176,9 @@ export function stageShot(kind, seed = 1) {
 }
 
 export function shotInfo(kind) {
-  if (kind === 'cover') return { name: '01-cover.jpg', title: 'Lap 2 — drifting the hairpin behind VEX, ghost −0.2s' };
-  if (kind === 'cars') return { name: '02-cars.jpg', title: 'Pick your race, car and perk — 5 events, 3 cars, 3 perks' };
-  if (kind === 'finish') return { name: '03-finish.jpg', title: 'VICTORY P1 in the rain — ledger 8,640, championship table' };
+  if (kind === 'cover') return { name: '01-cover.jpg', title: 'Lap 2 — three-wide into the hairpin, DRIFT CHAIN ×4, 1,860 CR banked' };
+  if (kind === 'cars') return { name: '02-cars.jpg', title: 'Pick your race, car and perk — 5 events, 3 cars, garage parts, 12,400 CR' };
+  if (kind === 'finish') return { name: '03-finish.jpg', title: 'VICTORY P1 in the rain — ledger 8,640, winnings 7,940 CR, balance 20,340 CR' };
   if (kind === 'lightsout') return { name: '04-lightsout.jpg', title: 'Lights out — eight cars off the line' };
   return { name: 'shot.jpg', title: kind };
 }

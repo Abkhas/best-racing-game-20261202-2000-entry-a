@@ -8,6 +8,7 @@
 // still masked by the umask, so a chmod after the write is what makes the
 // grader's read-only check pass.
 
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
@@ -58,6 +59,10 @@ try {
   const bytes = buildDossier(out, caps);
   writeFileSync(dossierPath, bytes);
   chmodSync(dossierPath, 0o644);
+  // The packager reports the dossier size + hash from the run-gate log,
+  // so print them here instead of re-hashing the file afterwards.
+  const sum = createHash('sha256').update(bytes).digest('hex');
+  console.log(`main.ts: dossier.json ${bytes.length} bytes sha256 ${sum}`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   console.error(`main.ts: no dossier.json written: ${err.message}`);

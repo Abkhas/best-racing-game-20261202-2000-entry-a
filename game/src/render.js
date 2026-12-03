@@ -6,7 +6,7 @@
 import { CARS, CORNERS, EVENTS, MECHANICS, RIVALS, SECTORS, TRACK } from './config.js';
 import { mulberry32 } from './random.js';
 import { cornerMidS, minimapPoints, poseAt } from './track.js';
-import { sOf } from './world.js';
+import { championshipStandings, sOf } from './world.js';
 
 const THREE = window.THREE;
 const KMH = 1 / 3.6;
@@ -444,6 +444,7 @@ let lastSprayS = -100;
 let flameL = null;
 let flameR = null;
 let vexLabel = null;
+let junoLabel = null;
 let draftLabel = null;
 let gantryLights = [];
 let rng = mulberry32(20261202);
@@ -568,6 +569,116 @@ function makeGrandstand(crowdTex) {
     post.position.set(x, 4, -4);
     g.add(post);
   }
+  return g;
+}
+
+// --- landmarks: a place, not a desert --------------------------------------
+// The r2 eye-check: "a vast orange-brown desert with two palm trees and
+// kerbs... no place, no landmark, nothing to remember." The deepen gives
+// the coast named places in the same sunset palette: a canyon arch over
+// the hairpin exit, flat-top mesas on the horizon, a rock wall along the
+// hairpin, a lantern outpost at the hairpin entry, a solar farm and lamp
+// posts along the straight. The cover frame is the hairpin — the arch, the
+// mesas and the outpost are all in it.
+
+// A canyon arch the road passes under: two sandstone pillars + a lintel,
+// with darker strata bands. Same construction as the gantry (posts at
+// local x ±9.5, lintel across), placed with placeOnTrack.
+function makeCanyonArch() {
+  const g = new THREE.Group();
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0xb87a45, roughness: 1 });
+  const rockDark = new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: 1 });
+  for (const x of [-9.5, 9.5]) {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 13, 3.6), rockMat);
+    pillar.position.set(x, 6.5, 0);
+    pillar.castShadow = true;
+    g.add(pillar);
+    // Strata bands, slightly proud of the pillar face.
+    for (const y of [3.5, 7, 10.5]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.7, 3.9), rockDark);
+      band.position.set(x, y, 0);
+      g.add(band);
+    }
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.2, 5), rockDark);
+    foot.position.set(x, 0.6, 0);
+    g.add(foot);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(22.5, 3, 4.2), rockMat);
+  lintel.position.set(0, 14.2, 0);
+  lintel.castShadow = true;
+  g.add(lintel);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(20, 1.1, 4.6), rockDark);
+  cap.position.set(0, 16.2, 0);
+  g.add(cap);
+  return g;
+}
+
+// A flat-top mesa: a wide truncated cone, terracotta against the sunset.
+function makeMesa(radius, height) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x9a5f4a, roughness: 1 });
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.72, radius, height, 9), mat);
+  m.position.y = height / 2 - 2;
+  return m;
+}
+
+// The lantern outpost: a small tower + hanging lanterns, warm and lit —
+// the coast's pit-lane marker, at the hairpin entry.
+function makeLanternOutpost() {
+  const g = new THREE.Group();
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a3a28, roughness: 0.9 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff9a2e, emissiveIntensity: 2.2 });
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(2.2, 8, 2.2), woodMat);
+  tower.position.y = 4;
+  tower.castShadow = true;
+  g.add(tower);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.6, 4), new THREE.MeshStandardMaterial({ color: 0xd8232a, roughness: 0.8 }));
+  roof.position.y = 8.8;
+  roof.rotation.y = Math.PI / 4;
+  g.add(roof);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(5, 0.4, 0.4), woodMat);
+  beam.position.y = 7.2;
+  g.add(beam);
+  for (const x of [-2.2, 0, 2.2]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), lampMat);
+    lamp.position.set(x, 6.5, 0);
+    g.add(lamp);
+  }
+  return g;
+}
+
+// A solar farm row: tilted dark-blue panels on posts, catching the sun.
+function makeSolarRow() {
+  const g = new THREE.Group();
+  const panelMat = new THREE.MeshStandardMaterial({ color: 0x1c3a5e, roughness: 0.3, metalness: 0.6 });
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x4a4a52, roughness: 0.7, metalness: 0.3 });
+  for (let i = 0; i < 4; i++) {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(3, 0.15, 2.2), panelMat);
+    panel.position.set((i - 1.5) * 3.4, 1.6, 0);
+    panel.rotation.x = -0.5;
+    panel.castShadow = true;
+    g.add(panel);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.6, 0.25), postMat);
+    post.position.set((i - 1.5) * 3.4, 0.8, 0);
+    g.add(post);
+  }
+  return g;
+}
+
+// A lamp post for the straight: pole + warm lamp, so the road has
+// something to rush past at 247 km/h.
+function makeLampPost() {
+  const g = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2138, roughness: 0.7 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff9a2e, emissiveIntensity: 1.8 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 6, 8), poleMat);
+  pole.position.y = 3;
+  g.add(pole);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 0.12), poleMat);
+  arm.position.set(0.6, 5.9, 0);
+  g.add(arm);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), lampMat);
+  lamp.position.set(1.25, 5.75, 0);
+  g.add(lamp);
   return g;
 }
 
@@ -832,6 +943,48 @@ export function initRenderer(canvas) {
     scene.add(hill);
   }
 
+  // Landmarks — the coast as a place. The canyon arch stands over the
+  // hairpin exit (the cover looks straight at it); the mesas are flat-top
+  // silhouettes around the hairpin and the straight; the rock wall runs
+  // the hairpin's outside; the lantern outpost marks the hairpin entry;
+  // the solar farm and the lamp posts line the straight, so the
+  // lights-out shot has something to rush past.
+  const hairpinMid = cornerMidS('hairpin');
+  const arch = makeCanyonArch();
+  placeOnTrack(arch, hairpinMid + 30, 0, 0);
+  scene.add(arch);
+  const mesaDefs = [
+    { s: hairpinMid - 200, d: 95, r: 70, h: 55 },
+    { s: hairpinMid + 160, d: -115, r: 55, h: 40 },
+    { s: 2900, d: 135, r: 85, h: 65 },
+    { s: 900, d: -125, r: 50, h: 35 },
+  ];
+  for (const md of mesaDefs) {
+    const mesa = makeMesa(md.r, md.h);
+    placeOnTrack(mesa, md.s, md.d, 0);
+    scene.add(mesa);
+  }
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 1 });
+  for (let s = hairpinMid - 120; s <= hairpinMid + 120; s += 15) {
+    const block = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.6, 13), wallMat);
+    placeOnTrack(block, s, 12.5, 1.1);
+    block.castShadow = true;
+    scene.add(block);
+  }
+  const outpost = makeLanternOutpost();
+  placeOnTrack(outpost, hairpinMid - 140, -16, 0);
+  scene.add(outpost);
+  for (let s = 550; s <= 850; s += 60) {
+    const row = makeSolarRow();
+    placeOnTrack(row, s, 32, 0);
+    scene.add(row);
+  }
+  for (let i = 0; i < 9; i++) {
+    const lamp = makeLampPost();
+    placeOnTrack(lamp, 300 + i * 100, i % 2 === 0 ? 9.5 : -9.5, 0);
+    scene.add(lamp);
+  }
+
   // Cars.
   playerMesh = makeCarMesh({ color: 0xff6a1a, accent: 0xffd27a, shape: 'wedge', number: 7 });
   scene.add(playerMesh);
@@ -849,8 +1002,10 @@ export function initRenderer(canvas) {
   });
 
   // Labels that live in the world.
-  vexLabel = makeLabel('VEX · P1 · +0.4s', { fg: '#ff8fa0', border: '#d21f3c' });
+  vexLabel = makeLabel('VEX · P1 · DEFENDING', { fg: '#ff8fa0', border: '#d21f3c', scale: 0.4 });
   scene.add(vexLabel);
+  junoLabel = makeLabel('JUNO · P2 · AGGRESSIVE', { fg: '#8ff0e0', border: '#12b5a5', scale: 0.4 });
+  scene.add(junoLabel);
   draftLabel = makeLabel('+12 DRAFT', { fg: '#8ff0c0', border: '#19b37a', scale: 0.8 });
   draftLabel.visible = false;
   scene.add(draftLabel);
@@ -1048,6 +1203,19 @@ export function updateHud(state) {
   drawSpeedo(state);
   set('hud-nitro', `NITRO ${state.nitro}`);
   set('hud-tyres', `TYRES ${Math.round(state.tyres)}%`);
+  // DRIFT CHAIN + economy, printed as arithmetic: the chain, what is
+  // banked, what is still at risk — and the balance, which is the
+  // race-start balance plus everything banked so far.
+  const chainEl = el('hud-chain');
+  if (chainEl) {
+    const show = (state.screen === 'race' || state.screen === 'countdown')
+      && ((state.bankedCr ?? 0) + (state.unbankedCr ?? 0) > 0 || (state.chain ?? 1) > 1);
+    chainEl.style.opacity = show ? '1' : '0';
+    if (show) {
+      chainEl.textContent = `CHAIN ×${state.chain ?? 1} · BANKED ${(state.bankedCr ?? 0).toLocaleString('en-US')} CR · AT RISK ${(state.unbankedCr ?? 0).toLocaleString('en-US')} CR`;
+    }
+  }
+  set('hud-credits', `BALANCE ${((state.credits ?? 0) + (state.bankedCr ?? 0)).toLocaleString('en-US')} CR`);
   const nitroBar = el('hud-nitro-bar');
   if (nitroBar) nitroBar.style.width = `${(state.nitro / MECHANICS.nitroMax) * 100}%`;
   const tyreBar = el('hud-tyre-bar');
@@ -1448,6 +1616,7 @@ export function renderFrame(state, dt, view = 'race') {
     playerMesh.visible = false;
     for (const m of rivalMeshes.values()) m.visible = false;
     vexLabel.visible = false;
+    junoLabel.visible = false;
     draftLabel.visible = false;
     updateCars(state, dt);
   } else {
@@ -1464,27 +1633,46 @@ export function renderFrame(state, dt, view = 'race') {
     } else {
       updateCameraRace(state, dt);
     }
-    // VEX gap label, floating over the leader — hidden on the finish
-    // screen, where the proof panel carries the result, and on the
-    // lights-out grid, where the nearest car ahead is NINA, not VEX.
-    const vex = (state.rivals ?? []).find((r) => r.id === 'vex');
-    if (vex && vexLabel && state.screen !== 'finish' && view !== 'lightsout') {
-      const c = carPose(vex.prog, vex.d);
-      const gapS = Math.max(0, (vex.prog - state.prog) / Math.max(1, state.speed || 20));
-      vexLabel.visible = true;
-      vexLabel.position.set(c.x, 3.4, c.z);
-      // Rebuild the text only when the gap changes by a tenth.
-      const text = `VEX · P1 · +${gapS.toFixed(1)}s`;
-      if (vexLabel.userData.text !== text) {
-        vexLabel.userData.text = text;
-        const next = makeLabel(text, { fg: '#ff8fa0', border: '#d21f3c' });
-        vexLabel.material.map = next.material.map;
-        vexLabel.material.needsUpdate = true;
-        vexLabel.scale.copy(next.scale);
+    // Rival name tags, floating over the leaders — name, position, AI
+    // state and gap, so the frame reads as a race, not a time trial.
+    // Hidden on the finish screen (the proof panel carries the result) and
+    // on the lights-out grid (the nearest car ahead is NINA, not VEX).
+    // Shown only while the rival is ahead and within 45 m — a label over
+    // a car a lap away is noise.
+    const stateWord = (s) => ({ DEFEND: 'DEFENDING', BLOCK: 'BLOCKING', PIT: 'PITTING', AGGRESSIVE: 'AGGRESSIVE', CHASE: 'CHASING' }[s] ?? 'DEFENDING');
+    const updateRivalLabel = (sprite, rivalId, fg, border, labelY) => {
+      const rival = (state.rivals ?? []).find((r) => r.id === rivalId);
+      if (!sprite) return;
+      if (!rival || state.screen === 'finish' || view === 'lightsout') {
+        sprite.visible = false;
+        return;
       }
-    } else if (vexLabel) {
-      vexLabel.visible = false;
-    }
+      const gapM = rival.prog - state.prog;
+      if (gapM <= 0 || gapM > 45) {
+        sprite.visible = false;
+        return;
+      }
+      const pos = championshipStandings(state).find((e) => e.name === rival.name)?.position ?? 0;
+      const c = carPose(rival.prog, rival.d);
+      sprite.visible = true;
+      // A tag, not a billboard: scale 0.4 keeps it ~300 px wide at the
+      // chase-cam distance, and it floats above its car instead of across
+      // the road. The gap already lives in the P3 box top-left, so the tag
+      // carries name, position and AI state only. VEX rides a step higher
+      // than JUNO so the two tags never stack on each other.
+      sprite.position.set(c.x, labelY, c.z);
+      // Rebuild the text only when it changes by a tenth.
+      const text = `${rival.name} · P${pos} · ${stateWord(rival.state)}`;
+      if (sprite.userData.text !== text) {
+        sprite.userData.text = text;
+        const next = makeLabel(text, { fg, border, scale: 0.4 });
+        sprite.material.map = next.material.map;
+        sprite.material.needsUpdate = true;
+        sprite.scale.copy(next.scale);
+      }
+    };
+    updateRivalLabel(vexLabel, 'vex', '#ff8fa0', '#d21f3c', 5.4);
+    updateRivalLabel(junoLabel, 'juno', '#8ff0e0', '#12b5a5', 4.2);
     // Draft bonus, over our own roof while we sit in the slipstream.
     if (draftLabel) {
       draftLabel.visible = !!state.drafting && state.screen !== 'finish';

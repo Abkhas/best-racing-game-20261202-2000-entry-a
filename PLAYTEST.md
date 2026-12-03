@@ -301,3 +301,106 @@ side-docked, zero console errors/exceptions.
   hore + swift 1/3 (fast-empty STD/VISION). Pick stays hehe.
 - Not done here (parent): bundle, kit-check, duel-gate, submit.
   Target r3 21:00 WIB + final Fri 03:00 WIB; r2 15:00 rides on live v2.
+
+## Deepen-final — 03 Dec ~19:30–20:00 WIB (branch deepen-final, from 400a845)
+
+Civil Lattice is live for r3 (rank 27 at r2) and the final Fri 03:00 WIB.
+This round deepens the locked entry itself — economy + a named skill
+loop + landmarks into the skeleton the judge already ranked — instead of
+a fourth new family. The PC challenger held, so the deepen attaches to
+Civil Lattice.
+
+## What changed
+
+- Economy (real system, printed on screen): credits + garage parts with
+  % effects + prices + winnings/balance/next-unlock. Season start
+  15,200 CR; parts 2,800 CR (TURBO EXHAUST 1,200 + RACING SLICKS 900 +
+  AERO WING 700); race-start balance 12,400 CR; cover banked 1,860 CR,
+  at risk 480 CR, balance 14,260 CR; finish P1 prize 5,000 + drift
+  banked 2,340 + feat 600 (8 clean sectors × 75) = winnings 7,940 CR;
+  balance 20,340 CR; next unlock LANTERN CUP entry 25,000 CR, 4,660 CR
+  to go. Fitted numbers are the staged numbers: EMBER top 248 × +8% =
+  268; GRIP grip 0.89 × +10% = 0.98; DRAFT draft 16 × +12% = 18. Next
+  part on the shelf: LIGHTWEIGHT BODY +6% ACCEL, 1,500 CR (not owned).
+- Skill loop — DRIFT CHAIN (desert-native, not TIDEWATER's tidal-gate
+  chain, not the PC's GATE CHAIN): a clean drift banks its points ×
+  chain into UNBANKED credits and raises chain +1 (max ×6); crossing a
+  sector line BANKS the pile; scrape or spin WIPES unbanked and resets
+  chain to ×1. Cover prints `DRIFT! +480 CR` + strip `CHAIN ×4 ·
+  BANKED 1,860 CR · AT RISK 480 CR`. HUD also shows `BALANCE 14,260
+  CR` by the speedo. Decisions bar rewritten to teach the loop (the old
+  `[T] PUSH` label was dead — no T key exists in input.js). Finish
+  screen gains a `WINNINGS 7,940 CR · BALANCE 20,340 CR · NEXT:
+  LANTERN CUP 25,000 CR — 4,660 CR TO GO` line. Car cards gain `FITTED:
+  <part> <effect> · <price> CR ✓ OWNED` lines; select-screen sub-line
+  shows garage balance + next part.
+- Place (same sunset palette): canyon arch over the hairpin exit (road
+  passes under it), 4 flat-top mesas, rock wall along the hairpin
+  outside, lantern outpost at the hairpin entry, solar farm (6 rows) +
+  9 lampposts along the straight.
+- Cover restaged three-wide P3 (was P2 with VEX a tiny rectangle 0.3 s
+  ahead, JUNO behind the camera — the exact knock): LAP 2/3, P3, VEX
+  +0.2 s ahead-right DEFENDING, JUNO +0.1 s ahead-left AGGRESSIVE, KATO
+  −0.4 s chaser; both rivals big in frame with 3D name-tag labels.
+  Save state otherwise unchanged: 247 km/h, ghost −0.200 s, race time
+  1:52.900, nitro 2, tyres 78%. Finish shot unchanged except economy
+  fields. HUD chain strip at top 31% (headline 24%, message moved to
+  38% to avoid collision).
+
+## The sim caught a real bug — and the fix
+
+First sim run: all checks PASS except one — "live race banks drift
+credits — banked=0 CR". The autopilot's drifts started 6 times but max
+driftPts was 8: it braked to ~76 km/h before the hairpin (below the 85
+km/h drift minimum) and steered from the inside line, where a slide hits
+the wall in half a second — before 120 points. The old autopilot never
+completed a drift in any round; the staged cover drift was a fiction
+the live race could not reproduce.
+Fix (sim.mjs autopilot only — game physics untouched): enter the hairpin
+from the OUTSIDE (d +4.5), throw it in on the approach blend once speed
+is above the drift minimum, slide across the road to the inside, catch
+it at d −4 so the slide ends clean. One clean slide per hairpin pass
+(no re-drift inside the corner). Live race now banks 1,150 CR of drift
+credits (P7, 290.7 s) and the chain rises across the laps.
+
+## Eye-check cycles (6)
+
+1. First set (all 4): cars + finish + lightsout clean. Cover had two
+   real defects — the JUNO name-tag was a giant full-width banner
+   across mid-frame swallowing VEX's tag, and the headline `DRIFT!
+   +480 CR · CHAIN ×4` ran into the top-right info block (`VEX ·
+   DEFENDS THE INSIDE` half-hidden behind the ×4).
+2. Cover after fix 1 (headline shortened to `DRIFT! +480 CR` — the
+   chain lives in the strip below; tags shrunk to scale 0.45, gap
+   dropped from the tag text since the P3 box shows it): headline and
+   right block both legible, but the two tags now overlapped each other
+   — JUNO's tag sat directly over VEX's.
+3. Cover after fix 2 (tags staggered: VEX y 5.4, JUNO y 4.2, scale
+   0.4): CLEAN — both tags fully legible above their cars, no overlap,
+   three-wide reads, smoke + arch + mesas + rock wall all in frame.
+4. Final finish + cars re-view on the final code: no regressions.
+5. Half-scale check (640×400, the judge's sheet size): cover +
+   finish both hold — headline, chain strip, tags, ledger, winnings
+   line all still readable.
+6. Final confirmation of the shipped screenshots (committed files):
+   as cycles 3–5.
+
+## Verification (this round)
+
+- `node sim.mjs` — ALL CHECKS PASSED (live race banks 1,150 CR drift
+  credits; all economy arithmetic sums exactly; fitted values 267.8 /
+  0.979 / 17.9; sector bests sum to best lap 1:23.410).
+- Run-gate: `run-gate.py --repo . --entry main.ts --out dossier.json
+  --cmd "node {entry}"` — RUN-GATE PASS as user **nobody**, read-only
+  cwd copy: dossier.json 833,485 B, mode 0644, sha256
+  764219e85694905bcc848add4462b07b30b08feb8d0a4e04ca529fc5d65e559d;
+  second run byte-identical (same sha).
+- Screenshots: `screenshots/01-cover.jpg` (125,454 B), `02-cars.jpg`
+  (151,698 B), `03-finish.jpg` (133,259 B), `04-lightsout.jpg`
+  (96,596 B) — all 1280×800, all under the 256 KiB cap.
+- main.ts gained a genuine edit this session: it now prints the dossier
+  size + sha256 after writing it (the packager reports those from the
+  run-gate log).
+- Not done here (parent): bundle (kit 95 — fresh kit downloaded, level
+  verified 95), kit-check, duel-gate, submit. Target final Fri 03:00
+  WIB, submit by ~22:00 WIB Thu.
