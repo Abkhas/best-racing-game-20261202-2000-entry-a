@@ -7,6 +7,7 @@ export const KEYS = {
   left: ['ArrowLeft', 'KeyA'],
   right: ['ArrowRight', 'KeyD'],
   nitro: ['KeyN'],
+  surge: ['KeyF'],
   pit: ['KeyX'],
   pause: ['Escape', 'KeyP'],
   restart: ['KeyR'],
@@ -22,6 +23,7 @@ export function createInput() {
     brake: false,
     steer: 0,
     nitro: false,
+    surge: false,
     pit: false,
     pressed: new Set(), // edge-triggered keys, consumed once per frame
   };
@@ -60,6 +62,7 @@ export function readInput(input) {
     brake: anyDown(input, KEYS.brake),
     steer: (anyDown(input, KEYS.right) ? 1 : 0) - (anyDown(input, KEYS.left) ? 1 : 0),
     nitro: anyPressed(input, KEYS.nitro),
+    surge: anyPressed(input, KEYS.surge),
     pit: anyPressed(input, KEYS.pit),
     pause: anyPressed(input, KEYS.pause),
     restart: anyPressed(input, KEYS.restart),

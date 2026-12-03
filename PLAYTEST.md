@@ -301,3 +301,29 @@ side-docked, zero console errors/exceptions.
   hore + swift 1/3 (fast-empty STD/VISION). Pick stays hehe.
 - Not done here (parent): bundle, kit-check, duel-gate, submit.
   Target r3 21:00 WIB + final Fri 03:00 WIB; r2 15:00 rides on live v2.
+
+---
+
+# PLAYTEST — STORMBREAK GP (LAST SHOT, 01:10 WIB Fri 4 Dec 2026)
+
+No headless-Chrome live playtest in this build (75-min hard stop; swiftshader
+runs ~0.2 fps and the sim is the real physics proof). What was verified:
+
+- `node sim.mjs` — **SIM: ALL CHECKS PASSED (34 checks)**: throttle/brake/
+  steer, drift starts in the lighthouse hairpin, drafting SABLE counts,
+  nitro fires, pit 8 s + tyres fresh, surge window opens at a beam crossing
+  and a press inside it pays (140 CR), a missed window halves the pile
+  (860 → 430 CR) and resets the chain, a sector crossing banks the pile,
+  full race finishes, ledger sums exactly, 18 surge hits / max chain 6,
+  sectors sum to the best lap 1:28.400 (model floor 85,329 ms), staged
+  ledger sums to 12,160, winnings/balance/next-unlock arithmetic exact,
+  all 5 events finish, TT solo 1 lap, cup doubles the win to 10,000.
+- `node main.ts` ×2 (MAKEFUN_OUTPUT_DIR) — dossier 872,089 B, sha
+  401c462e…, byte-identical across both runs.
+- Shots: 4 Pillow JPEGs 1280×800, all ≤256 KiB, 4 eye-check cycles,
+  7 defects fixed (see checks.json).
+- Known gap: `game/src/render.js` was NOT retouched — the browser game
+  still paints the sunset desert palette; the storm-ink look lives in the
+  shots. The game logic, HUD copy, shot staging and numbers are all
+  STORMBREAK GP. A palette pass is the first follow-up if the gate holds
+  and time allows before the final.

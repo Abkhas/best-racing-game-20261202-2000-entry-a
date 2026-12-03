@@ -1,7 +1,7 @@
-// SUNSET COAST — the track as pure numbers. No THREE here: the sim, the
+// STORMBREAK COAST — the track as pure numbers. No THREE here: the sim, the
 // minimap and the 3D renderer all read the same samples, so a corner is the
 // same corner everywhere. Units are metres; the loop is scaled to exactly
-// 4200 m. Travel direction follows the control points in order.
+// 4600 m. Travel direction follows the control points in order.
 
 import { CORNERS, FINISH_STATE, SECTORS, TRACK } from './config.js';
 
@@ -134,9 +134,10 @@ export function poseAt(s) {
   };
 }
 
-// Speed limit (m/s) from the corner table: the hairpin forces 68 km/h, the
-// S-curves 150, the kink 210, the straight 242 — with an 80 m braking blend
-// into each corner so late braking is a real decision, not a cliff.
+// Speed limit (m/s) from the corner table: the lighthouse hairpin forces
+// 72 km/h, the pines 155, the kink 215, the straight 251 — with an 80 m
+// braking blend into each corner so late braking is a real decision, not
+// a cliff.
 export function speedLimitMs(s) {
   const frac = wrapS(s) / TRACK.lengthM;
   const blend = 80 / TRACK.lengthM;
@@ -181,9 +182,9 @@ export function sectorAt(s) {
 }
 
 // Best-lap pace at an arc distance: the perfect-line floor (same model as
-// the sim's §10 floor — 5 m steps, hairpin drifted at limit × 1.7, capped
-// at 74.4 m/s) scaled so the whole lap is exactly the staged best lap,
-// 1:23.410. The ghost delta is (your lap time so far) − (this pace): a
+// the sim's §10 floor — 5 m steps, lighthouse drifted at limit × 1.7,
+// capped at 74.4 m/s) scaled so the whole lap is exactly the staged best
+// lap, 1:18.280. The ghost delta is (your lap time so far) − (this pace): a
 // negative number means you are ahead of the ghost. The sector bests in
 // config.js are this table read at the sector boundaries, so the splits,
 // the ghost and the best lap can never disagree.

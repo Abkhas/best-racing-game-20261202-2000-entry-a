@@ -1,20 +1,28 @@
-// EMBERLINE GP — the race itself, as pure logic. No DOM, no THREE, no
+// STORMBREAK GP — the race itself, as pure logic. No DOM, no THREE, no
 // sound: the node sim imports this file and plays whole races, and the
 // browser renderer reads the same state. One step = one frame (1/60 s).
+//
+// The signature loop is SURGE: the lighthouse beam crosses the road six
+// times a lap. Entering a crossing opens a timed window (2.5 s) — hit [F]
+// inside it to surge. The last 0.5 s is PERFECT (×2). Each hit pays
+// 140 CR times the chain (chain 1–6, +1 per hit); the pile banks at the
+// sector line. A window that closes unpressed halves the pile and resets
+// the chain. That is the whole bet of the beam.
 
-import { CARS, CHAMPIONSHIP_POINTS, EVENTS, MECHANICS, PERKS, RIVALS, SECTORS, TRACK } from './config.js';
+import { CARS, CHAMPIONSHIP_POINTS, EVENTS, MECHANICS, PERKS, RIVALS, SECTORS, SURGE_CROSSINGS, TRACK } from './config.js';
 import { bestPaceMsAt, poseAt, sectorAt, speedLimitMs, cornerAt } from './track.js';
 
 const KMH = 1 / 3.6;
 const ROAD_HALF = TRACK.roadHalfWidthM;
+const DRIFT_NITRO_AT = 120;
 
-export function createRace(carId = 'ember', opts = {}) {
-  const car = CARS[carId] ?? CARS.ember;
+export function createRace(carId = 'tempest', opts = {}) {
+  const car = CARS[carId] ?? CARS.tempest;
   const mode = EVENTS.find((e) => e.id === (opts.mode ?? 'gp')) ?? EVENTS[0];
-  const perk = PERKS.find((p) => p.id === (opts.perk ?? 'turbo')) ?? PERKS[0];
+  const perk = PERKS.find((p) => p.id === (opts.perk ?? 'capacitor')) ?? PERKS[0];
   const rivals = mode.solo ? [] : RIVALS.map((r, i) => ({
     ...r,
-    prog: -i * 8, // grid: VEX on pole, the rest 8 m apart behind
+    prog: -i * 8, // grid: SABLE on pole, the rest 8 m apart behind
     d: (i % 2 === 0 ? -2.5 : 2.5),
     speed: 0,
     state: 'DEFEND',
@@ -27,17 +35,18 @@ export function createRace(carId = 'ember', opts = {}) {
     carId, car, mode, perk,
     laps: mode.laps,
     // Perk effects, applied once here so every later read is the real one.
-    draftKmh: car.draftKmh + (perk.id === 'magnet' ? 6 : 0),
-    tyreWearMult: perk.id === 'tyres' ? 0.5 : 1,
+    draftKmh: car.draftKmh + (perk.id === 'beacon' ? 6 : 0),
+    tyreWearMult: perk.id === 'storm' ? 0.5 : 1,
+    surgeWindowBonusS: perk.id === 'capacitor' ? 0.8 : 0,
     time: 0, // race clock, seconds (countdown excluded)
-    prog: -56, // player starts P8, 56 m behind the line
+    prog: -88, // player starts P12, 88 m behind the line
     d: 2.5,
     speed: 0,
     driftAngle: 0,
     drifting: false,
     driftPts: 0,
     driftClean: true,
-    nitro: MECHANICS.nitroStart + (perk.id === 'turbo' ? 1 : 0),
+    nitro: MECHANICS.nitroStart,
     nitroActive: 0,
     tyres: 100,
     grip: 1,
@@ -46,6 +55,16 @@ export function createRace(carId = 'ember', opts = {}) {
     drafts: 0,
     overtakes: 0,
     cleanSectors: 0,
+    // SURGE: the beam loop. surgeWindow is seconds left in the open
+    // window (0 = none); surgeZoneId is the crossing index it belongs to.
+    surgeChain: 1,
+    surgeBanked: 0,
+    surgeAtRisk: 0,
+    surgeWindow: 0,
+    surgeZoneId: -1,
+    surgeWindowsHit: 0,
+    surgeWindowsTotal: 0,
+    surgePerfects: 0,
     lap: 1,
     lapStart: 0,
     lapTimes: [],
@@ -63,8 +82,8 @@ export function createRace(carId = 'ember', opts = {}) {
     lightTimer: 0,
     finished: false,
     raceTimeMs: 0,
-    position: 8,
-    prevPosition: 8,
+    position: 12,
+    prevPosition: 12,
     penaltyS: 0,
     message: '',
     messageTimer: 0,
@@ -118,6 +137,62 @@ function setHeadline(state, text, seconds = 1.6) {
   state.headlineTimer = seconds;
 }
 
+// --- SURGE: the beam loop --------------------------------------------------
+
+// Distance in metres from arc position s to the nearest beam crossing,
+// signed so the caller can tell approach from departure.
+function surgeZoneAt(s) {
+  const frac = s / TRACK.lengthM;
+  for (let i = 0; i < SURGE_CROSSINGS.length; i++) {
+    let d = frac - SURGE_CROSSINGS[i];
+    if (d > 0.5) d -= 1;
+    if (d < -0.5) d += 1;
+    if (Math.abs(d) * TRACK.lengthM <= MECHANICS.surgeZoneHalfM) return i;
+  }
+  return -1;
+}
+
+function stepSurge(state, input, dt) {
+  const zone = surgeZoneAt(sOf(state.prog));
+  if (zone >= 0 && state.surgeZoneId !== zone && state.surgeWindow <= 0) {
+    // Entered a beam crossing: the window opens.
+    state.surgeZoneId = zone;
+    state.surgeWindow = MECHANICS.surgeWindowSeconds + state.surgeWindowBonusS;
+    state.surgeWindowsTotal += 1;
+    pushEvent(state, 'surge-window-open', { zone, seconds: state.surgeWindow });
+  }
+  if (zone < 0) state.surgeZoneId = -1;
+  if (state.surgeWindow > 0) {
+    state.surgeWindow -= dt;
+    if (input.surge) {
+      const perfect = state.surgeWindow <= MECHANICS.surgePerfectSeconds;
+      const pay = MECHANICS.surgeBaseCr * state.surgeChain * (perfect ? 2 : 1);
+      state.surgeAtRisk += pay;
+      state.surgeWindowsHit += 1;
+      if (perfect) state.surgePerfects += 1;
+      pushEvent(state, 'surge-hit', { chain: state.surgeChain, pay, perfect });
+      setHeadline(state, perfect ? `PERFECT SURGE ×${state.surgeChain} — +${pay} CR` : `SURGE ×${state.surgeChain} — +${pay} CR`, 1.6);
+      state.surgeChain = Math.min(MECHANICS.surgeChainMax, state.surgeChain + 1);
+      state.surgeWindow = 0;
+    } else if (state.surgeWindow <= 0) {
+      // Window closed unpressed: the chain resets, the pile halves.
+      state.surgeWindow = 0;
+      state.surgeChain = 1;
+      state.surgeAtRisk = Math.floor(state.surgeAtRisk / 2);
+      pushEvent(state, 'surge-window-missed');
+      setMessage(state, 'SURGE WINDOW MISSED — CHAIN LOST, PILE HALVED');
+    }
+  }
+}
+
+function bankSurge(state) {
+  if (state.surgeAtRisk > 0) {
+    state.surgeBanked += state.surgeAtRisk;
+    pushEvent(state, 'surge-bank', { banked: state.surgeAtRisk, total: state.surgeBanked });
+    state.surgeAtRisk = 0;
+  }
+}
+
 // --- the player ------------------------------------------------------------
 
 function stepPlayer(state, input, dt) {
@@ -134,7 +209,7 @@ function stepPlayer(state, input, dt) {
     state.cornerId = corner.id;
     state.driftClean = true;
     if (speedKmh > limit * 3.6 * 0.95 && state.speed > 15) {
-      const wear = MECHANICS.tyreWearPerHardCornerPct * (car.id === 'grip' ? 0.5 : 1) * state.tyreWearMult;
+      const wear = MECHANICS.tyreWearPerHardCornerPct * (car.id === 'anchor' ? 0.5 : 1) * state.tyreWearMult;
       state.tyres = Math.max(0, state.tyres - wear);
       pushEvent(state, 'tyre-wear', { corner: corner.id, tyres: state.tyres });
     }
@@ -161,7 +236,7 @@ function stepPlayer(state, input, dt) {
   // Target speed: top speed, corner limit, draft and nitro on top. A drift
   // carries speed through a corner the brakes cannot: while sliding, the
   // corner limit is worth 1.7x and grip stops holding it back — paid for in
-  // tyres and wall risk. That is the whole bet of the hairpin.
+  // tyres and wall risk. That is the whole bet of the lighthouse hairpin.
   const cornerBoost = state.drifting ? 1.7 : 1;
   const gripFactor = state.drifting ? 1 : state.grip;
   let target = Math.min(car.topKmh * KMH, limit * gripFactor * cornerBoost);
@@ -192,7 +267,7 @@ function stepPlayer(state, input, dt) {
   }
 
   // Steering: lateral position + drift. A drift needs speed, a hard steer
-  // and a corner — and it costs tyres while it pays points.
+  // and a corner — and it costs tyres while it pays nitro on a clean exit.
   const steerPower = 9 * state.grip * (0.55 + 0.45 * Math.min(1, state.speed / 30));
   state.d += input.steer * steerPower * dt * (state.speed / 40 + 0.25);
   const wantDrift = Math.abs(input.steer) > 0.65 && speedKmh > MECHANICS.driftMinKmh && limit < TRACK.cornerSpeedKmh.straight * KMH;
@@ -203,7 +278,7 @@ function stepPlayer(state, input, dt) {
   if (state.drifting) {
     if (!wantDrift || state.speed < 15) {
       state.drifting = false;
-      if (state.driftClean && state.driftPts >= MECHANICS.driftHeadlineAt) {
+      if (state.driftClean && state.driftPts >= DRIFT_NITRO_AT) {
         state.nitro = Math.min(MECHANICS.nitroMax, state.nitro + 1);
         pushEvent(state, 'nitro-plus', { at: s });
         setHeadline(state, `NITRO +1`, 1.4);
@@ -213,10 +288,6 @@ function stepPlayer(state, input, dt) {
       state.driftPts += MECHANICS.driftPointsPerSec * dt;
       state.driftAngle += (input.steer * 0.55 - state.driftAngle) * Math.min(1, dt * 6);
       state.tyres = Math.max(0, state.tyres - 0.55 * state.tyreWearMult * dt);
-      if (state.driftPts >= MECHANICS.driftHeadlineAt && state.driftPts - MECHANICS.driftPointsPerSec * dt < MECHANICS.driftHeadlineAt) {
-        setHeadline(state, `DRIFT! +${MECHANICS.driftHeadlineAt}`);
-        pushEvent(state, 'drift-headline', { points: MECHANICS.driftHeadlineAt });
-      }
       pushEvent(state, 'drift-smoke', { amount: dt });
     }
   } else {
@@ -235,7 +306,7 @@ function stepPlayer(state, input, dt) {
       state.driftClean = false;
       state.tyres = Math.max(0, state.tyres - 0.3);
       pushEvent(state, 'scrape');
-      setMessage(state, 'WALL SCRAPE — TOO MUCH SPEED INTO THE HAIRPIN');
+      setMessage(state, 'WALL SCRAPE — TOO MUCH SPEED INTO THE LIGHTHOUSE');
     }
   }
   state.d = Math.max(-ROAD_HALF + 0.6, Math.min(ROAD_HALF - 0.6, state.d));
@@ -262,6 +333,9 @@ function stepPlayer(state, input, dt) {
     pushEvent(state, 'nitro');
     setHeadline(state, 'NITRO!', 1.2);
   }
+
+  // SURGE: the beam loop, every frame.
+  stepSurge(state, input, dt);
 
   state.prog += state.speed * dt;
 }
@@ -303,17 +377,17 @@ function stepRival(state, rival, dt) {
   if (gapToPlayer > 150) target *= 0.965;
   else if (gapToPlayer < -150) target *= 1.035;
 
-  // VEX state machine: DEFEND the inside line, BLOCK the draft on the
+  // SABLE state machine: DEFEND the inside line, BLOCK the draft on the
   // straight, PIT on lap 3 — the overtake window.
-  if (rival.id === 'vex') {
+  if (rival.id === 'sable') {
     rival.stateTimer += dt;
-    const playerDraftingVex = state.drafting && nearestRivalAhead(state)?.rival.id === 'vex';
+    const playerDraftingSable = state.drafting && nearestRivalAhead(state)?.rival.id === 'sable';
     if (lap >= 3 && frac > 0.55 && frac < 0.78 && !rival.pitted) {
       rival.state = 'PIT';
     } else if (frac > 0.78 && rival.state === 'PIT') {
       rival.state = 'DEFEND';
       rival.pitted = true;
-    } else if (playerDraftingVex && frac > 0.84) {
+    } else if (playerDraftingSable && frac > 0.84) {
       rival.state = 'BLOCK';
     } else if (rival.state !== 'PIT') {
       rival.state = 'DEFEND';
@@ -326,7 +400,7 @@ function stepRival(state, rival, dt) {
       rival.d = Math.sin(rival.weavePhase) * 3.2;
     } else {
       // DEFEND: hold the inside line, and cover the player when close.
-      const inside = cornerAt(s).id === 'hairpin' || cornerAt(s).id === 's-curves' ? -3.2 : 0;
+      const inside = cornerAt(s).id === 'lighthouse' || cornerAt(s).id === 'pines' ? -3.2 : 0;
       let want = inside;
       const gap = rival.prog - state.prog;
       if (gap > 0 && gap < 14) want = state.d * 0.8; // cover the move
@@ -335,7 +409,7 @@ function stepRival(state, rival, dt) {
   } else {
     // The pack: follow the racing line, a little wobble each.
     rival.weavePhase += dt;
-    const line = cornerAt(s).id === 'hairpin' ? -2 : 0.5;
+    const line = cornerAt(s).id === 'lighthouse' ? -2 : 0.5;
     rival.d += (line + Math.sin(rival.weavePhase * 0.7) * 1.2 - rival.d) * Math.min(1, dt * 1.5);
   }
 
@@ -413,6 +487,7 @@ export function stepRace(state, input, dt) {
     state.sectorStartMs = 0;
     state.lapStart = state.time;
     state.lap = lap;
+    bankSurge(state);
     pushEvent(state, 'lap', { lap, timeMs: state.lapTimes[state.lapTimes.length - 1] });
     if (lap > state.laps) {
       finishRace(state);
@@ -422,10 +497,10 @@ export function stepRace(state, input, dt) {
   }
 
   // Sector splits + ghost, every step once the car is past the line:
-  // crossing a sector boundary banks the split; the ghost is always
-  // (lap time so far) − (best pace here). Before the line the car is
-  // still on the grid (frac 0.98, sector 3 of a lap that never started),
-  // so nothing is tracked there.
+  // crossing a sector boundary banks the split and the surge pile; the
+  // ghost is always (lap time so far) − (best pace here). Before the line
+  // the car is still on the grid (frac 0.98, sector 3 of a lap that never
+  // started), so nothing is tracked there.
   if (state.prog >= 0) {
     const nowMs = (state.time - state.lapStart) * 1000;
     const si = sectorAt(sOf(state.prog));
@@ -433,6 +508,7 @@ export function stepRace(state, input, dt) {
       state.sectorTimes.push(Math.round(nowMs - state.sectorStartMs));
       state.sectorStartMs = nowMs;
       state.sectorIndex = si;
+      bankSurge(state);
       const done = state.sectorTimes.length - 1;
       const prev = state.sectorTimes[done];
       const best = SECTORS[done].bestMs;
@@ -461,7 +537,7 @@ export function finishRace(state) {
   state.raceTimeMs = Math.round((state.time + state.penaltyS) * 1000);
   const bestLapMs = state.lapTimes.length ? Math.min(...state.lapTimes) : 0;
   const topSpeedKmh = Math.round((state.topSpeedMs ?? 0) * 3.6);
-  // The Lantern Cup pays double for the win — the same lines, doubled.
+  // The Tempest Cup pays double for the win — the same lines, doubled.
   const finishPoints = ([5000, 3500, 2600, 2000, 1500, 1100, 800, 500][state.position - 1] ?? 500) * state.mode.pointsMult;
   const lines = [
     { label: `P${state.position} FINISH`, value: finishPoints },
@@ -469,6 +545,7 @@ export function finishRace(state) {
     { label: `OVERTAKES ${state.overtakes} × 180`, value: state.overtakes * 180 },
     { label: `DRAFTS ${state.drafts} × 60`, value: state.drafts * 60 },
     { label: `CLEAN SECTORS ${state.cleanSectors} × 80`, value: state.cleanSectors * 80 },
+    { label: `SURGE BANKED ${state.surgeBanked.toLocaleString('en-US')} CR`, value: state.surgeBanked },
   ];
   state.scoreLines = lines;
   state.scoreTotal = lines.reduce((a, l) => a + l.value, 0);

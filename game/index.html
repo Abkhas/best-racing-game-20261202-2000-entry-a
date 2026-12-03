@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Emberline GP — Sunset Coast</title>
+<title>Stormbreak GP — Stormbreak Coast</title>
 <link rel="icon" href="data:,">
 <style>
   :root {
@@ -116,7 +116,7 @@
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Emberline GP: draft the leader, drift the hairpin, don't touch the wall"></canvas>
+<canvas id="game" aria-label="Stormbreak GP: hit the beam, surge in the window, brake for the lighthouse"></canvas>
 <p id="status" role="status" aria-live="polite"></p>
 <div id="hud-speedlines"></div>
 <canvas id="rain-overlay"></canvas>
@@ -129,7 +129,7 @@
     <div id="hud-sectors"></div>
   </div>
   <div class="cluster panel" id="hud-left">
-    <div id="hud-pos">P8<span class="dim" id="hud-field">/8</span></div>
+    <div id="hud-pos">P12<span class="dim" id="hud-field">/12</span></div>
     <div id="hud-gap"></div>
     <div id="hud-chaser"></div>
   </div>
@@ -141,47 +141,47 @@
   </div>
   <div class="cluster" id="hud-speedo">
     <canvas id="hud-dial" width="230" height="175"></canvas>
-    <div class="bar-row"><span class="bar-label" id="hud-nitro">NITRO 2</span><div class="bar"><div id="hud-nitro-bar" style="width:66%"></div></div></div>
+    <div class="bar-row"><span class="bar-label" id="hud-nitro">NITRO 3</span><div class="bar"><div id="hud-nitro-bar" style="width:100%"></div></div></div>
     <div class="bar-row"><span class="bar-label" id="hud-tyres">TYRES 100%</span><div class="bar"><div id="hud-tyre-bar" style="width:100%"></div></div></div>
   </div>
   <div class="cluster" id="hud-decisions">
-    <b>[D] DRAFT</b> +12 km/h behind VEX &nbsp;·&nbsp; <b>[N] NITRO</b> +30 km/h, 3 s &nbsp;·&nbsp; <b>[T] PUSH</b> tyres −1.2% &nbsp;·&nbsp; <b>[X] PIT</b> 8 s, fresh tyres
+    <b>[F] SURGE</b> in the beam window &nbsp;·&nbsp; <b>[N] NITRO</b> +30 km/h, 3 s &nbsp;·&nbsp; <b>[X] PIT</b> 8 s, fresh tyres
   </div>
   <div class="cluster" id="hud-headline"></div>
   <div class="cluster" id="hud-message"></div>
 </div>
 
 <div class="screen" id="screen-title" style="display:none">
-  <h1>EMBERLINE GP</h1>
-  <h2>SUNSET COAST · 4.2 KM · 3 LAPS · 8 CARS</h2>
+  <h1>STORMBREAK GP</h1>
+  <h2>STORMBREAK COAST · 4.6 KM · 3 LAPS · 12 CARS</h2>
   <div id="title-rule"></div>
   <div class="press">PRESS ENTER — PICK YOUR CAR</div>
 </div>
 
 <div class="screen" id="screen-cars" style="display:none">
   <h1>PICK YOUR RACE</h1>
-  <p class="sub">Five events. One coast. Pick your race, your car, your perk — then lights out.</p>
+  <p class="sub">Five events. One storm coast. Pick your race, your car, your perk — then lights out.</p>
   <div id="event-row"></div>
   <h2 class="pick">PICK YOUR CAR</h2>
   <div class="car-row">
-    <div class="car-card selected" data-car="ember">
-      <h3>EMBER · #7</h3><div class="tag">TOP SPEED</div>
-      <div class="blurb">Fastest on the straight. Loose in the hairpin — drift it or lose it.</div>
-      <div class="stats">TOP 268 KM/H · ACCEL 14.5<br>GRIP 0.82 · DRAFT +12</div>
-      <div class="bonus">NITRO +1 per clean drift</div>
+    <div class="car-card selected" data-car="tempest">
+      <h3>TEMPEST · #9</h3><div class="tag">TOP SPEED</div>
+      <div class="blurb">Fastest on the harbour straight. Loose in the lighthouse hairpin — surge it or lose it.</div>
+      <div class="stats">TOP 271 KM/H · ACCEL 14.8<br>GRIP 0.84 · DRAFT +12</div>
+      <div class="bonus">SURGE WINDOW +0.5s</div>
       <div class="key">PRESS 1</div>
     </div>
-    <div class="car-card" data-car="grip">
-      <h3>GRIP · #3</h3><div class="tag">CORNERING</div>
-      <div class="blurb">Sticks to the hairpin at full throttle. Gives the straight away.</div>
-      <div class="stats">TOP 238 KM/H · ACCEL 13.0<br>GRIP 0.98 · DRAFT +10</div>
+    <div class="car-card" data-car="anchor">
+      <h3>ANCHOR · #4</h3><div class="tag">CORNERING</div>
+      <div class="blurb">Sticks to the pines at full throttle. Gives the straight away.</div>
+      <div class="stats">TOP 241 KM/H · ACCEL 13.2<br>GRIP 0.98 · DRAFT +10</div>
       <div class="bonus">TYRES wear half as fast</div>
       <div class="key">PRESS 2</div>
     </div>
-    <div class="car-card" data-car="draft">
-      <h3>DRAFT · #21</h3><div class="tag">SLIPSTREAM</div>
-      <div class="blurb">Lives in the slipstream. Quickest off the line, hungry for VEX.</div>
-      <div class="stats">TOP 248 KM/H · ACCEL 16.5<br>GRIP 0.88 · DRAFT +18</div>
+    <div class="car-card" data-car="gale">
+      <h3>GALE · #16</h3><div class="tag">SLIPSTREAM</div>
+      <div class="blurb">Lives in the slipstream. Quickest off the line, hungry for SABLE.</div>
+      <div class="stats">TOP 254 KM/H · ACCEL 16.8<br>GRIP 0.88 · DRAFT +18</div>
       <div class="bonus">SLIPSTREAM +18 km/h</div>
       <div class="key">PRESS 3</div>
     </div>
@@ -194,13 +194,13 @@
 <div class="screen" id="screen-finish" style="display:none">
   <div id="finish-checker"></div>
   <div id="finish-head">FINISH — P1</div>
-  <div id="finish-time">4:12.860</div>
-  <div id="finish-reason">OVERTAKE ON THE LAST STRAIGHT</div>
+  <div id="finish-time">4:29.300</div>
+  <div id="finish-reason">SURGE ON THE LAST STRAIGHT</div>
   <div id="finish-panels">
     <div id="finish-ledger"></div>
     <div id="finish-standings"></div>
   </div>
-  <div id="finish-meta"><span id="finish-best"></span><br><span id="finish-top"></span><br><span id="finish-stats"></span></div>
+  <div id="finish-meta"><span id="finish-best"></span><br><span id="finish-top"></span><br><span id="finish-stats"></span><br><span id="finish-winnings"></span></div>
   <div class="press">PRESS R — RACE AGAIN</div>
 </div>
 

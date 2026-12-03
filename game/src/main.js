@@ -1,9 +1,9 @@
-// EMBERLINE GP — boot + the 1/60 loop + the screens. Title → car select →
-// lights → race → finish, R restarts instantly. ?shot=cover|cars|finish|
-// lightsout&seed=N freezes one staged frame for the screenshots and sets
+// STORMBREAK GP — boot + the 1/60 loop + the screens. Title → car select →
+// lights → race → finish, R restarts instantly. ?shot=cover|garage|storm|
+// finish&seed=N freezes one staged frame for the screenshots and sets
 // window.__shotReady when it has been painted twice.
 
-import { CARS, EVENTS, PERKS, RULE_LINE, SAVE_STATE, formatTime } from './config.js';
+import { CARS, EVENTS, PERKS, RULE_LINE, SAVE_STATE, WINNINGS, formatTime } from './config.js';
 import { createRace, championshipStandings, finishRace, nearestRivalAhead, nearestRivalBehind, sOf, stepRace, fmtLap } from './world.js';
 import { mulberry32 } from './random.js';
 import { cornerAt } from './track.js';
@@ -22,10 +22,10 @@ const input = createInput();
 attachInput(input, window);
 attachMouse(input, canvas);
 
-let state = createRace('ember');
-let selectedCar = 'ember';
+let state = createRace('tempest');
+let selectedCar = 'tempest';
 let selectedEvent = 'gp';
-let selectedPerk = 'turbo';
+let selectedPerk = 'capacitor';
 let paused = false;
 let view = 'race';
 
@@ -100,10 +100,11 @@ function fillFinish() {
   };
   set('finish-head', state.position === 1 ? 'VICTORY!' : `FINISH — P${state.position}`);
   set('finish-time', formatTime(state.raceTimeMs));
-  set('finish-reason', state.position === 1 ? 'OVERTAKE ON THE LAST STRAIGHT' : 'VEX HELD THE LINE — NEXT TIME, PIT LATER');
+  set('finish-reason', state.position === 1 ? 'SURGE ON THE LAST STRAIGHT' : 'SABLE HELD THE LINE — NEXT TIME, SURGE LATER');
   set('finish-best', `BEST LAP ${fmtLap(state.bestLapMs)}`);
   set('finish-top', `TOP SPEED ${state.topSpeedKmh ?? 0} KM/H`);
-  set('finish-stats', `OVERTAKES ${state.overtakes} · DRAFTS ${state.drafts} · CLEAN SECTORS ${state.cleanSectors}`);
+  set('finish-stats', `OVERTAKES ${state.overtakes} · DRAFTS ${state.drafts} · CLEAN SECTORS ${state.cleanSectors} · SURGE BANKED ${state.surgeBanked ?? 0} CR`);
+  set('finish-winnings', `WINNINGS ${WINNINGS.winningsCr.toLocaleString('en-US')} CR · BALANCE ${WINNINGS.balanceCr.toLocaleString('en-US')} CR · NEXT: ${WINNINGS.nextUnlock} ${WINNINGS.nextUnlockCr.toLocaleString('en-US')} CR — ${WINNINGS.toGoCr.toLocaleString('en-US')} CR TO GO`);
   const ledger = document.getElementById('finish-ledger');
   if (ledger && state.scoreLines) {
     ledger.innerHTML = '';
@@ -131,7 +132,7 @@ function fillFinish() {
   if (standings) {
     standings.innerHTML = '';
     const h = document.createElement('h3');
-    h.textContent = state.mode.id === 'cup' ? 'LANTERN CUP · DOUBLE POINTS' : 'CHAMPIONSHIP · ROUND 1/3';
+    h.textContent = state.mode.id === 'cup' ? 'TEMPEST CUP · DOUBLE POINTS' : 'CHAMPIONSHIP · ROUND 2/3';
     standings.append(h);
     for (const row of championshipStandings(state)) {
       const div = document.createElement('div');
@@ -207,8 +208,8 @@ function frame(now) {
   if (state.screen === 'title') {
     if (inp.confirm) setScreen('cars');
   } else if (state.screen === 'cars') {
-    if (inp.select) pickCar(['ember', 'grip', 'draft'][inp.select - 1]);
-    if (inp.perk) pickPerk(['turbo', 'tyres', 'magnet'][inp.perk - 1]);
+    if (inp.select) pickCar(['tempest', 'anchor', 'gale'][inp.select - 1]);
+    if (inp.perk) pickPerk(['capacitor', 'storm', 'beacon'][inp.perk - 1]);
     if (input.mouse?.clicked) {
       input.mouse.clicked = false;
       const mx = input.mouse.x + canvas.getBoundingClientRect().left;
@@ -247,7 +248,7 @@ function frame(now) {
 
   // HUD reads these every frame.
   // Rain arrives on the final lap of the GP and the Cup, and from the
-  // start of the Monsoon Race — visual only, the physics never change.
+  // start of the Pinewood Rain — visual only, the physics never change.
   state.raining = (state.mode.rainFromStart || (state.mode.rainOnFinalLap && state.lap >= state.laps))
     && (state.screen === 'race' || state.screen === 'finish');
   state._ahead = nearestRivalAhead(state);
@@ -275,9 +276,9 @@ function boot() {
   const rule = document.getElementById('title-rule');
   if (rule) rule.textContent = RULE_LINE;
   buildSelectScreen();
-  pickCar('ember');
+  pickCar('tempest');
   pickEvent('gp');
-  pickPerk('turbo');
+  pickPerk('capacitor');
 
   if (shotKind) {
     // Frozen frame for the screenshots: paint twice, then signal ready.
