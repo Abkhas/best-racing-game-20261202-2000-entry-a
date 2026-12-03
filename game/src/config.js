@@ -4,7 +4,7 @@
 // One consistent save state lives here and is shared by the cover, the car
 // select, the finish screen and the node sim: LAP 2/3, P3 of 12, 296 km/h
 // drafting ORCA down the Lighthouse Straight, CHAIN x6.5, best lap
-// 1:16.240, 2 nitro, 82% tyres, race time 2:29.772, 12,480 cr in the bank.
+// 1:23.500, 2 nitro, 82% tyres, race time 2:43.718, 12,480 cr in the bank.
 
 export const TRACK = {
   name: 'HARBOUR LOOP',
@@ -102,13 +102,14 @@ export const RIVALS = [
 
 // Sectors: the lap in three named splits, one per district. The best
 // splits are the pace table read at the sector boundaries, so they sum
-// exactly to the staged best lap: 29,902 + 33,715 + 12,623 = 76,240 ms
-// = 1:16.240. The ghost delta is measured against the same pace model,
+// exactly to the staged best lap: 32,749 + 36,926 + 13,825 = 83,500 ms
+// = 1:23.500. The perfect-line floor is 79.51 s; the staged best is a
+// hero lap 4 s above it — draft + nitro on the straights. The ghost delta is measured against the same pace model,
 // sector by sector, never against a straight-line guess.
 export const SECTORS = [
-  { id: 'S1', name: 'HARBOUR QUAY', from: 0.0, to: 0.40, bestMs: 29902 },
-  { id: 'S2', name: 'OLD TOWN', from: 0.40, to: 0.76, bestMs: 33715 },
-  { id: 'S3', name: 'LIGHTHOUSE STRAIGHT', from: 0.76, to: 1.0, bestMs: 12623 },
+  { id: 'S1', name: 'HARBOUR QUAY', from: 0.0, to: 0.40, bestMs: 32749 },
+  { id: 'S2', name: 'OLD TOWN', from: 0.40, to: 0.76, bestMs: 36926 },
+  { id: 'S3', name: 'LIGHTHOUSE STRAIGHT', from: 0.76, to: 1.0, bestMs: 13825 },
 ];
 
 // Five events, one harbour: the season is five different races on the
@@ -173,12 +174,12 @@ export const CHAMPIONSHIP_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1, 0, 0];
 // The race the cover freezes: lap 2 of 3, P3, drafting ORCA at 296 km/h
 // down the Lighthouse Straight, CHAIN ×6.5, 0.4 s behind ORCA, MONSOON
 // 0.3 s behind us. Race time 2:29.772 = lap 1 (79.480) + 70.292 into
-// lap 2 — 7 s into S3 at best-lap pace (63,617 to reach S3; pace at the
-// cover spot is 70,642), ghost −0.350.
+// lap 2 — 7 s into S3 at best-lap pace (69,675 to reach S3; pace at the
+// cover spot is 77,368), ghost −0.350.
 export const SAVE_STATE = {
   lap: 2, laps: 3, position: 3, field: 12,
-  speedKmh: 296, bestLapMs: 76240, nitro: 2, nitroMax: 3,
-  tyresPct: 82, raceTimeMs: 149772,
+  speedKmh: 296, bestLapMs: 83500, nitro: 2, nitroMax: 3,
+  tyresPct: 82, raceTimeMs: 163718,
   gapAheadS: 0.4, gapBehindS: 0.3,
   leaderName: 'ORCA', chaserName: 'MONSOON',
   rainInLaps: 1, corner: 'T5 LIGHTHOUSE STRAIGHT',
@@ -187,11 +188,11 @@ export const SAVE_STATE = {
 };
 
 // The finish the proof screen freezes. Lap times add up exactly:
-// 79.480 + 76.240 + 76.020 = 231.740 s = 3:51.740.
+// 86.700 + 83.500 + 83.300 = 253.500 s = 4:13.500.
 export const FINISH_STATE = {
-  position: 1, raceTimeMs: 231740,
-  lapTimesMs: [79480, 76240, 76020],
-  bestLapMs: 76240, topSpeedKmh: 312,
+  position: 1, raceTimeMs: 253500,
+  lapTimesMs: [86700, 83500, 83300],
+  bestLapMs: 83500, topSpeedKmh: 312,
   overtakes: 11, drafts: 14, cleanSectors: 7, driftPoints: 1860,
   chainBanked: 8.0, chainCredits: 1200,
   winReason: 'OVERTAKE ON THE LAST STRAIGHT',
@@ -202,7 +203,7 @@ export const FINISH_STATE = {
 // checks it. Balance: 12,480 start + 17,220 won = 29,700 after the race.
 export const LEDGER = [
   { label: 'P1 FINISH', value: 6000 },
-  { label: 'BEST LAP 1:16.240', value: 1500 },
+  { label: 'BEST LAP 1:23.500', value: 1500 },
   { label: 'OVERTAKES 11 × 200', value: 2200 },
   { label: 'DRAFTS 14 × 80', value: 1120 },
   { label: 'CHAIN BANKED ×8.0', value: 1200 },

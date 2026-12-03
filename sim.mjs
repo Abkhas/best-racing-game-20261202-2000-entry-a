@@ -37,7 +37,11 @@ function autopilot(state) {
   const err = inside - state.d;
   input.steer = Math.max(-1, Math.min(1, err * 0.4));
   if (corner.id === 'craneGate' && speedKmh > MECHANICS.driftMinKmh) {
-    input.steer = -0.9; // throw it sideways through the gate
+    // Drift the gate — but hold the slide around d = −3, not pinned to the
+    // wall: steer in hard to start it, counter-steer the moment the car
+    // runs wide. A sustained −0.9 parks the car on the wall at −5.8 for
+    // the whole corner (16 s of scraping, found 16:20 WIB).
+    input.steer = state.d < -3.5 ? 0.85 : -0.85;
     input.throttle = true;
     input.brake = false;
   }
@@ -225,7 +229,7 @@ check('Lighthouse Straight limit is 312 km/h', Math.round(speedLimitMs(0.1 * TRA
   check('staged ledger sums to 17,220', sum === SCORE_TOTAL, `sum=${sum}`);
   check('staged balance adds up: 12,480 + 17,220 = 29,700', BALANCE_START + SCORE_TOTAL === BALANCE_AFTER, `${BALANCE_START}+${SCORE_TOTAL}=${BALANCE_START + SCORE_TOTAL}`);
   const lapSum = FINISH_STATE.lapTimesMs.reduce((a, b) => a + b, 0);
-  check('staged lap times sum to 3:51.740', lapSum === FINISH_STATE.raceTimeMs, `sum=${lapSum}ms`);
+  check('staged lap times sum to 4:13.500', lapSum === FINISH_STATE.raceTimeMs, `sum=${lapSum}ms`);
   check('staged best lap is lap 2', FINISH_STATE.bestLapMs === FINISH_STATE.lapTimesMs[1]);
   // The live game's own ledger must also sum exactly.
   const liveSum = state.scoreLines.reduce((a, l) => a + l.value, 0);
@@ -244,15 +248,15 @@ check('CURRENT slipstream beats GALE slipstream', CARS.current.draftKmh > CARS.g
 // --- 12. Sectors, ghost, events, perks -------------------------------------
 {
   const sectorSum = SECTORS.reduce((a, s) => a + s.bestMs, 0);
-  check('sector bests sum to the best lap 1:16.240', sectorSum === FINISH_STATE.bestLapMs, `sum=${sectorSum}ms`);
+  check('sector bests sum to the best lap 1:23.500', sectorSum === FINISH_STATE.bestLapMs, `sum=${sectorSum}ms`);
   check('sector boundaries cover the lap', SECTORS[0].from === 0 && SECTORS[2].to === 1 && SECTORS[0].to === SECTORS[1].from && SECTORS[1].to === SECTORS[2].from);
   check('sectorAt: Crane Gate is S1, straight is S3', sectorAt(0.35 * TRACK.lengthM) === 0 && sectorAt(0.9 * TRACK.lengthM) === 2);
   const pace035 = bestPaceMsAt(0.35 * TRACK.lengthM);
-  check('best pace at Crane Gate is 23.03s (±0.15)', Math.abs(pace035 - 23033) < 150, `pace=${(pace035 / 1000).toFixed(2)}s`);
-  // The staged cover: 70.292 s into lap 2 on the Lighthouse Straight,
-  // pace 70.642 — ghost −0.350.
+  check('best pace at Crane Gate is 25.23s (±0.15)', Math.abs(pace035 - 25227) < 150, `pace=${(pace035 / 1000).toFixed(2)}s`);
+  // The staged cover: 77.018 s into lap 2 on the Lighthouse Straight,
+  // pace 77.368 — ghost −0.350.
   const pace089 = bestPaceMsAt(0.89 * TRACK.lengthM);
-  check('staged ghost at the cover is −0.350s', Math.abs((70292 - pace089) - (-350)) < 150, `ghost=${(70292 - pace089).toFixed(0)}ms`);
+  check('staged ghost at the cover is −0.350s', Math.abs((77018 - pace089) - (-350)) < 150, `ghost=${(77018 - pace089).toFixed(0)}ms`);
   // A full race banks real sector splits that add up to the lap.
   const { state: rs } = playRace('gale');
   const lap1Sum = rs.lastLapSectorTimes.reduce((a, b) => a + b, 0);
@@ -290,13 +294,13 @@ check('CURRENT slipstream beats GALE slipstream', CARS.current.draftKmh > CARS.g
   c1.screen = 'race';
   c1.lights = 4;
   c1.prog = 0.5 * TRACK.lengthM;
-  c1.speed = 40;
-  c1.rivals[0].prog = 0.5 * TRACK.lengthM + 10;
+  c1.speed = 41.5;
+  c1.rivals[0].prog = 0.5 * TRACK.lengthM + 15;
   c1.rivals[0].d = 0;
-  c1.rivals[0].speed = 40;
+  c1.rivals[0].speed = 41.5;
   c1.d = 0;
-  for (let i = 0; i < 60 * 4; i++) stepRace(c1, { throttle: true, brake: false, steer: 0, nitro: false, pit: false, bank: false }, 1 / 60);
-  check('drafting builds the chain', c1.chain > 1.5, `chain ×${c1.chain.toFixed(1)} after 4s drafting`);
+  for (let i = 0; i < 60 * 5; i++) stepRace(c1, { throttle: true, brake: false, steer: 0, nitro: false, pit: false, bank: false }, 1 / 60);
+  check('drafting builds the chain', c1.chain > 1.8, `chain ×${c1.chain.toFixed(1)} after 5s drafting`);
   // Banking converts the chain to credits at 150 per point (±3: one more
   // drafting step grows the chain a hair before the bank lands).
   const before = c1.chainBankedCr;
