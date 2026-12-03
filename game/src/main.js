@@ -9,7 +9,7 @@ import { mulberry32 } from './random.js';
 import { cornerAt } from './track.js';
 import { attachInput, attachMouse, createInput, readInput } from './input.js';
 import { createAudio, ensureAudio, playEventSound, updateAudio } from './audio.js';
-import { drawEventChip, initRenderer, renderFrame, resetEffectRng, resizeRenderer, updateHud } from './render.js';
+import { drawEventChip, initRenderer, renderFrame, resetEffectRng, resizeRenderer, stageDriftTrail, updateHud } from './render.js';
 import { stageShot } from './shots.js';
 
 const params = new URLSearchParams(location.search);
@@ -284,6 +284,10 @@ function boot() {
     const staged = stageShot(shotKind, seed);
     state = staged.state;
     view = staged.view;
+    // The cover's drift trail (skid pairs + smoke on the marks + speed
+    // streaks) is laid once from the staged state, before the first
+    // paint — the frozen frame shows the drift that just happened.
+    if (shotKind === 'cover') stageDriftTrail(state);
     setScreen(staged.screen);
     if (staged.screen === 'finish') fillFinish();
     state._ahead = nearestRivalAhead(state);

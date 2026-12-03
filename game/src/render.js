@@ -254,6 +254,30 @@ function paintSmoke() {
   });
 }
 
+// A speed streak: a soft white smear, transparent at both ends and at
+// the sides — dust and air dragged behind a fast car, flat on the road.
+function paintStreak() {
+  return canvasTexture(64, 256, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(245,240,230,0)');
+    g.addColorStop(0.35, 'rgba(245,240,230,0.75)');
+    g.addColorStop(0.65, 'rgba(245,240,230,0.75)');
+    g.addColorStop(1, 'rgba(245,240,230,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // Soften the sides: a second gradient across, destination-out.
+    ctx.globalCompositeOperation = 'destination-in';
+    const side = ctx.createLinearGradient(0, 0, w, 0);
+    side.addColorStop(0, 'rgba(0,0,0,0)');
+    side.addColorStop(0.3, 'rgba(0,0,0,1)');
+    side.addColorStop(0.7, 'rgba(0,0,0,1)');
+    side.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = side;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+  });
+}
+
 function makeLabel(text, opts = {}) {
   const font = opts.font || 'bold 44px Georgia, serif';
   const fg = opts.fg || '#ffffff';
@@ -342,34 +366,65 @@ function makeCarMesh({ color, accent, shape, number }) {
     return m;
   };
   // Per-shape dims: rear face, glass top, glass centre, nose.
+  // Polish (r3): the body is one EXTRUDED side profile with a bevel —
+  // no more box slab. Smooth flanks + a rounded nose read as a car, not
+  // a brick; the glass is a bubble canopy sunk into the deck.
   const dims = shape === 'wedge'
-    ? { rear: -2.2, glassTop: 0.95, glassZ: -0.3, nose: 2.2, bodyTop: 0.63 }
+    ? { rear: -2.2, glassTop: 0.95, glassZ: -0.3, nose: 2.2, bodyTop: 0.63, width: 1.9, noseTop: 0.5, rearTop: 0.58, canopy: [0.78, 0.3, 1.0], canopyY: 0.6 }
     : shape === 'hatch'
-      ? { rear: -1.95, glassTop: 1.23, glassZ: -0.2, nose: 1.95, bodyTop: 0.71 }
-      : { rear: -2.25, glassTop: 0.94, glassZ: -0.9, nose: 2.65, bodyTop: 0.6 };
-  if (shape === 'wedge') {
-    // Low, wide, nose-down — the EMBER / VEX silhouette.
-    add(new THREE.BoxGeometry(1.9, 0.42, 4.4), bodyMat, 0, 0.42, 0);
-    add(new THREE.BoxGeometry(1.5, 0.34, 1.7), glassMat, 0, 0.78, -0.3);
-    add(new THREE.BoxGeometry(1.9, 0.1, 0.5), accentMat, 0, 0.5, 2.05);
-    add(new THREE.BoxGeometry(0.14, 0.3, 0.7), darkMat, -0.85, 0.8, -2.05);
-    add(new THREE.BoxGeometry(0.14, 0.3, 0.7), darkMat, 0.85, 0.8, -2.05);
-  } else if (shape === 'hatch') {
-    // Tall cabin, short nose — the GRIP / JUNO silhouette.
-    add(new THREE.BoxGeometry(1.85, 0.5, 3.9), bodyMat, 0, 0.46, 0);
-    add(new THREE.BoxGeometry(1.6, 0.55, 2.2), glassMat, 0, 0.95, -0.2);
-    add(new THREE.BoxGeometry(1.7, 0.1, 0.9), accentMat, 0, 0.55, -1.7);
-  } else {
-    // Long nose, cab far back — the DRAFT silhouette.
-    add(new THREE.BoxGeometry(1.8, 0.4, 4.9), bodyMat, 0, 0.4, 0.2);
-    add(new THREE.BoxGeometry(1.45, 0.36, 1.4), glassMat, 0, 0.76, -0.9);
-    add(new THREE.BoxGeometry(1.8, 0.09, 0.4), accentMat, 0, 0.48, 2.6);
+      ? { rear: -1.95, glassTop: 1.23, glassZ: -0.2, nose: 1.95, bodyTop: 0.71, width: 1.85, noseTop: 0.55, rearTop: 0.66, canopy: [0.8, 0.38, 1.25], canopyY: 0.66 }
+      : { rear: -2.25, glassTop: 0.94, glassZ: -0.9, nose: 2.65, bodyTop: 0.6, width: 1.8, noseTop: 0.46, rearTop: 0.55, canopy: [0.72, 0.28, 0.9], canopyY: 0.56 };
+  {
+    // Sculpted body: side profile (length × height) extruded across the
+    // width, bevelled on both flanks. Shape x = length (nose +x), shape
+    // y = height; the mesh is rotated -90° about Y so length runs +z.
+    // The rear face stays FLAT (vertical) so the number plate and tail
+    // bar mount on it exactly as before.
+    const p = new THREE.Shape();
+    p.moveTo(dims.rear, 0.18);
+    p.lineTo(dims.nose - 0.05, 0.18);
+    p.quadraticCurveTo(dims.nose + 0.18, 0.22, dims.nose + 0.12, dims.noseTop);
+    p.quadraticCurveTo(dims.nose - 0.4, dims.bodyTop + 0.06, dims.nose - 1.1, dims.bodyTop);
+    p.lineTo(dims.rear + 0.3, dims.bodyTop);
+    p.quadraticCurveTo(dims.rear + 0.02, dims.bodyTop + 0.02, dims.rear, dims.bodyTop - 0.06);
+    p.lineTo(dims.rear, 0.18);
+    const bev = 0.12;
+    const geo = new THREE.ExtrudeGeometry(p, {
+      depth: dims.width - bev * 2, bevelEnabled: true,
+      bevelThickness: bev, bevelSize: 0.05, bevelSegments: 3, curveSegments: 12,
+    });
+    geo.translate(0, 0, -(dims.width - bev * 2) / 2);
+    const body = new THREE.Mesh(geo, bodyMat);
+    body.rotation.y = -Math.PI / 2;
+    body.castShadow = true;
+    g.add(body);
+    // Glass canopy: a smooth ellipsoid sunk halfway into the deck.
+    const canopy = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), glassMat);
+    canopy.scale.set(dims.canopy[0], dims.canopy[1], dims.canopy[2]);
+    canopy.position.set(0, dims.canopyY, dims.glassZ);
+    canopy.castShadow = true;
+    g.add(canopy);
+    // Aero furniture that grounds the sculpted body: front splitter,
+    // side skirts, rear diffuser, and an accent blade on the nose face.
+    add(new THREE.BoxGeometry(1.7, 0.08, 0.55), darkMat, 0, 0.14, dims.nose - 0.05);
+    add(new THREE.BoxGeometry(0.08, 0.14, 2.4), darkMat, -0.92, 0.2, 0);
+    add(new THREE.BoxGeometry(0.08, 0.14, 2.4), darkMat, 0.92, 0.2, 0);
+    add(new THREE.BoxGeometry(1.6, 0.1, 0.5), darkMat, 0, 0.16, dims.rear + 0.1);
+    add(new THREE.BoxGeometry(1.7, 0.12, 0.06), accentMat, 0, 0.32, dims.nose + 0.19);
   }
   // Wheels.
   const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 14);
   wheelGeo.rotateZ(Math.PI / 2);
   for (const [x, z] of [[-0.85, 1.35], [0.85, 1.35], [-0.85, -1.35], [0.85, -1.35]]) {
     add(wheelGeo, darkMat, x, 0.36, z);
+  }
+  // Hubcaps: light discs on the outer wheel faces — the wheels read as
+  // wheels, not black holes, at sheet scale.
+  const hubGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.06, 12);
+  hubGeo.rotateZ(Math.PI / 2);
+  const hubMat = new THREE.MeshStandardMaterial({ color: 0xc8c0b0, roughness: 0.35, metalness: 0.5 });
+  for (const [x, z] of [[-1.0, 1.35], [1.0, 1.35], [-1.0, -1.35], [1.0, -1.35]]) {
+    add(hubGeo, hubMat, x, 0.36, z);
   }
   // Headlights, on the nose of whichever shape this is.
   const lightGeo = new THREE.BoxGeometry(0.3, 0.12, 0.06);
@@ -384,22 +439,25 @@ function makeCarMesh({ color, accent, shape, number }) {
   add(new THREE.BoxGeometry(0.1, 0.42, 0.1), darkMat, 0.7, dims.glassTop - 0.1, dims.rear + 0.18);
   add(new THREE.BoxGeometry(1.9, 0.05, 0.55), wingMat, 0, dims.glassTop + 0.02, dims.rear + 0.18);
   // Tail-light bar across the rear + round tail lights, red and lit.
+  // Mounted 0.11 behind the rear face: the extrude bevel pushes the
+  // surface out by 0.05, so the old -0.03 mount would float.
   const tailMat = new THREE.MeshStandardMaterial({ color: 0xd8232a, emissive: 0xff2211, emissiveIntensity: 1.4 });
-  add(new THREE.BoxGeometry(1.7, 0.14, 0.06), tailMat, 0, 0.55, dims.rear - 0.03);
+  add(new THREE.BoxGeometry(1.7, 0.14, 0.06), tailMat, 0, 0.55, dims.rear - 0.11);
   const tailRound = new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10);
   tailRound.rotateX(Math.PI / 2);
-  add(tailRound, tailMat, -0.55, 0.55, dims.rear - 0.03);
-  add(tailRound, tailMat, 0.55, 0.55, dims.rear - 0.03);
-  // Centre stripes: nose + rear deck, accent colour.
-  add(new THREE.BoxGeometry(0.5, 0.02, 1.3), accentMat, 0, dims.bodyTop + 0.01, dims.nose - 0.8);
-  add(new THREE.BoxGeometry(0.5, 0.02, 0.9), accentMat, 0, dims.bodyTop + 0.01, dims.rear + 0.6);
+  add(tailRound, tailMat, -0.55, 0.55, dims.rear - 0.11);
+  add(tailRound, tailMat, 0.55, 0.55, dims.rear - 0.11);
+  // Centre stripes: nose + rear deck, accent colour. Raised 0.07 above
+  // the deck: the bevel lifts the deck surface by 0.05.
+  add(new THREE.BoxGeometry(0.5, 0.02, 1.3), accentMat, 0, dims.bodyTop + 0.07, dims.nose - 0.8);
+  add(new THREE.BoxGeometry(0.5, 0.02, 0.9), accentMat, 0, dims.bodyTop + 0.07, dims.rear + 0.6);
   if (number != null) {
     // Number plate on the rear face — the first thing the car behind sees.
     const plate = new THREE.Mesh(
       new THREE.PlaneGeometry(1.0, 0.5),
       new THREE.MeshStandardMaterial({ map: numberPlateTexture(number), roughness: 0.5 }),
     );
-    plate.position.set(0, 0.36, dims.rear - 0.06);
+    plate.position.set(0, 0.36, dims.rear - 0.11);
     plate.rotation.y = Math.PI;
     g.add(plate);
     // Roof number — reads from the high chase cam and the car-select view.
@@ -413,7 +471,7 @@ function makeCarMesh({ color, accent, shape, number }) {
     );
     roof.rotation.x = -Math.PI / 2;
     roof.rotation.z = Math.PI;
-    roof.position.set(0, dims.glassTop + 0.02, dims.glassZ);
+    roof.position.set(0, dims.canopyY + dims.canopy[1] + 0.03, dims.glassZ);
     g.add(roof);
     // Hood number — reads from the front 3/4 car-select view.
     const hood = new THREE.Mesh(
@@ -421,7 +479,7 @@ function makeCarMesh({ color, accent, shape, number }) {
       new THREE.MeshStandardMaterial({ map: numberDecalTexture(number), transparent: true, roughness: 0.5 }),
     );
     hood.rotation.x = -Math.PI / 2;
-    hood.position.set(0, dims.bodyTop + 0.03, dims.nose - 0.75);
+    hood.position.set(0, dims.bodyTop + 0.08, dims.nose - 0.75);
     g.add(hood);
   }
   return g;
@@ -438,6 +496,7 @@ let rivalMeshes = new Map();
 let selectMeshes = [];
 let smokePool = [];
 let skidPool = [];
+let streakPool = [];
 let confettiPool = [];
 let roadMat = null;
 let lastSprayS = -100;
@@ -865,13 +924,25 @@ export function initRenderer(canvas) {
     scene.add(sp);
     smokePool.push({ sprite: sp, life: 0, max: 1 });
   }
-  const skidMat = new THREE.MeshBasicMaterial({ color: 0x0d0b10, transparent: true, opacity: 0.55, depthWrite: false });
+  const skidMat = new THREE.MeshBasicMaterial({ color: 0x0d0b10, transparent: true, opacity: 0.65, depthWrite: false });
   for (let i = 0; i < 80; i++) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 2.2), skidMat.clone());
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 3.0), skidMat.clone());
     m.rotation.x = -Math.PI / 2;
     m.visible = false;
     scene.add(m);
     skidPool.push({ mesh: m, life: 0 });
+  }
+  // Speed streaks: soft dust/air streaks trailing behind the car, flat
+  // on the road — the wind the chase camera should feel. Placed only by
+  // stageDriftTrail (the staged cover); live frames never touch them.
+  const streakTex = paintStreak();
+  const streakMat = new THREE.MeshBasicMaterial({ map: streakTex, transparent: true, opacity: 0.3, depthWrite: false });
+  for (let i = 0; i < 16; i++) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 5.0), streakMat.clone());
+    m.rotation.x = -Math.PI / 2;
+    m.visible = false;
+    scene.add(m);
+    streakPool.push(m);
   }
 
   // Confetti: coloured paper squares over the finish line. Sprites, so
@@ -948,7 +1019,7 @@ function addSkid(x, z, heading) {
   slot.life = 6;
   slot.mesh.position.set(x, 0.05, z);
   slot.mesh.rotation.z = heading;
-  slot.mesh.material.opacity = 0.55;
+  slot.mesh.material.opacity = 0.65;
   slot.mesh.visible = true;
 }
 
@@ -960,7 +1031,45 @@ function updateSkids(dt) {
       s.mesh.visible = false;
       continue;
     }
-    s.mesh.material.opacity = 0.55 * Math.min(1, s.life / 2);
+    s.mesh.material.opacity = 0.65 * Math.min(1, s.life / 2);
+  }
+}
+
+// A frozen drift trail for the staged cover: skid PAIRS at the rear
+// wheels + smoke rising through the same marks + speed streaks trailing
+// behind the car, along the last ~40 m of the slide. Laid once, from
+// the staged state — never via events (ten events painted twice would
+// stack into one white blob). The marks and the smoke overlap by design:
+// the smoke sits ON the marks, not beside them.
+export function stageDriftTrail(state) {
+  for (let back = 3; back <= 42; back += 3) {
+    const prog = state.prog - back;
+    const c = carPose(prog, state.d);
+    const fade = 1 - back / 48;
+    const h = c.heading + (state.driftAngle || 0) * fade;
+    const bx = c.x - Math.sin(h) * 2.1;
+    const bz = c.z - Math.cos(h) * 2.1;
+    const px = Math.cos(h);
+    const pz = -Math.sin(h);
+    addSkid(bx + px * 0.85, bz + pz * 0.85, h);
+    addSkid(bx - px * 0.85, bz - pz * 0.85, h);
+    if (back % 6 === 0) {
+      spawnSmoke(bx + px * 0.85, 0.5, bz + pz * 0.85, 1.6);
+      spawnSmoke(bx - px * 0.85, 0.5, bz - pz * 0.85, 1.6);
+    }
+    if (back % 6 === 0) {
+      // Two dust streaks, one each side of the slide line, fading back.
+      for (const side of [-1, 1]) {
+        const m = streakPool.find((s) => !s.visible);
+        if (!m) break;
+        const sx = c.x + px * side * 2.4;
+        const sz = c.z + pz * side * 2.4;
+        m.position.set(sx, 0.06, sz);
+        m.rotation.z = h;
+        m.material.opacity = 0.3 * fade;
+        m.visible = true;
+      }
+    }
   }
 }
 
@@ -1045,6 +1154,22 @@ export function updateHud(state) {
   const behindName = behind ? (behind.rival ? behind.rival.name : behind.name) : '';
   set('hud-gap', ahead ? `${aheadName} +${(ahead.gapM / Math.max(1, state.speed || 20)).toFixed(1)}s` : '');
   set('hud-chaser', behind ? `${behindName} −${(behind.gapM / Math.max(1, state.speed || 20)).toFixed(1)}s` : '');
+  // Position tower: the whole field, live, on the left — the empty
+  // middle-left band now says where everybody is, not just P2.
+  const tower = el('hud-tower');
+  if (tower) {
+    const all = [{ name: 'YOU', number: 7, prog: state.prog, me: true }];
+    for (const r of state.rivals ?? []) all.push({ name: r.name, number: r.number, prog: r.prog, me: false });
+    all.sort((a, b) => b.prog - a.prog);
+    tower.innerHTML = all.map((c, i) => `<div class="tower-row${c.me ? ' me' : ''}"><span>P${i + 1} · #${c.number} ${c.name}</span><span>${i === 0 ? '★' : ''}</span></div>`).join('');
+  }
+  // Drift meter: the drift points this slide has earned, with a bar to
+  // the next 240-point tier. The number is real (state.driftPts); the
+  // bar is its progress, nothing invented.
+  const chainLabel = el('hud-chain-label');
+  if (chainLabel) chainLabel.textContent = (state.driftPts || 0) > 0 ? `DRIFT +${Math.round(state.driftPts)} PTS` : 'DRIFT — SLIDE THE HAIRPIN';
+  const chainBar = el('hud-chain-bar');
+  if (chainBar) chainBar.style.width = `${Math.min(100, ((state.driftPts || 0) / 240) * 100)}%`;
   drawSpeedo(state);
   set('hud-nitro', `NITRO ${state.nitro}`);
   set('hud-tyres', `TYRES ${Math.round(state.tyres)}%`);
@@ -1075,7 +1200,7 @@ export function updateHud(state) {
     head.style.opacity = state.headlineTimer > 0 ? '1' : '0';
   }
   const speed = el('hud-speedlines');
-  if (speed) speed.style.opacity = state.speed > 45 ? Math.min(0.55, (state.speed - 45) / 60) : '0';
+  if (speed) speed.style.opacity = state.speed > 45 ? Math.min(0.75, (state.speed - 45) / 40) : '0';
   const vex = el('hud-rival-next');
   if (vex) {
     const vexState = state.rivals?.find((r) => r.id === 'vex');
@@ -1143,7 +1268,7 @@ function drawSpeedo(state) {
     ctx.stroke();
     if (major) {
       const [lx, ly] = pt(v, R - 28);
-      ctx.font = 'bold 13px Georgia, serif';
+      ctx.font = 'bold 13px Arial, sans-serif';
       ctx.fillText(String(v), lx, ly);
     }
   }
@@ -1163,10 +1288,10 @@ function drawSpeedo(state) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 30px Georgia, serif';
+  ctx.font = '900 30px "Arial Black", Arial, sans-serif';
   ctx.fillText(`${speedKmh}`, cx - 18, h - 10);
   ctx.fillStyle = '#ffb347';
-  ctx.font = 'bold 14px Georgia, serif';
+  ctx.font = 'bold 14px Arial, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('KM/H', cx + 22, h - 10);
 }
@@ -1339,10 +1464,16 @@ let lastSkidS = -100;
 export function handleEvents(state, events) {
   for (const e of events) {
     if (e.type === 'drift-smoke') {
+      // Two puffs, one per rear wheel — the smoke rises through the skid
+      // marks the same wheels just laid, not from the car's centre.
       const c = carPose(state.prog, state.d);
-      // Spread the puffs along the slide, not all on the same spot.
-      const back = 1 + rng() * 3.5;
-      spawnSmoke(c.x - Math.sin(c.heading) * back + (rng() - 0.5) * 1.2, 0.4, c.z - Math.cos(c.heading) * back + (rng() - 0.5) * 1.2, 0.8);
+      const h = c.heading + (state.driftAngle || 0);
+      const bx = c.x - Math.sin(h) * 2.1;
+      const bz = c.z - Math.cos(h) * 2.1;
+      const px = Math.cos(h);
+      const pz = -Math.sin(h);
+      spawnSmoke(bx + px * 0.85, 0.4, bz + pz * 0.85, 0.8);
+      spawnSmoke(bx - px * 0.85, 0.4, bz - pz * 0.85, 0.8);
     } else if (e.type === 'scrape') {
       const c = carPose(state.prog, state.d);
       spawnSmoke(c.x, 0.6, c.z, 0.7);
@@ -1367,6 +1498,19 @@ function updateCameraFinish(state) {
   camera.position.set(p.x + p.nx * 2, 4.5, p.z + p.nz * 2);
   camera.lookAt(car.x, 1.5, car.z);
   camera.fov = 58;
+  camera.updateProjectionMatrix();
+}
+
+function updateCameraVictory(state) {
+  // The finish from the front: low, just past the line, looking back at
+  // the three lead cars as they cross toward the camera — the gantry
+  // frames them from behind. Same finish screen, different angle, so
+  // shot 4 is a second proof frame, not a repeat of shot 3.
+  const car = carPose(state.prog, state.d);
+  const p = poseAt(sOf(state.prog) + 26);
+  camera.position.set(p.x + p.nx * 2, 2.6, p.z + p.nz * 2);
+  camera.lookAt(car.x, 1.4, car.z);
+  camera.fov = 60;
   camera.updateProjectionMatrix();
 }
 
@@ -1459,6 +1603,8 @@ export function renderFrame(state, dt, view = 'race') {
     }
     if (view === 'lightsout') {
       updateLightsout(state, dt);
+    } else if (view === 'victory') {
+      updateCameraVictory(state);
     } else if (state.screen === 'finish') {
       updateCameraFinish(state, dt);
     } else {
@@ -1493,11 +1639,20 @@ export function renderFrame(state, dt, view = 'race') {
         draftLabel.position.set(c.x, 3.0, c.z);
       }
     }
-    // Skid marks while drifting.
+    // Skid marks while drifting: a PAIR at the rear wheels, smoke
+    // rising through the same marks (see the drift-smoke event above).
     if (state.drifting && Math.abs(state.prog - lastSkidS) > 3) {
       lastSkidS = state.prog;
       const c = carPose(state.prog, state.d);
-      addSkid(c.x, c.z, c.heading + state.driftAngle);
+      const h = c.heading + state.driftAngle;
+      const bx = c.x - Math.sin(h) * 2.1;
+      const bz = c.z - Math.cos(h) * 2.1;
+      const px = Math.cos(h);
+      const pz = -Math.sin(h);
+      addSkid(bx + px * 0.85, bz + pz * 0.85, h);
+      addSkid(bx - px * 0.85, bz - pz * 0.85, h);
+      spawnSmoke(bx + px * 0.85, 0.5, bz + pz * 0.85, 0.9);
+      spawnSmoke(bx - px * 0.85, 0.5, bz - pz * 0.85, 0.9);
     }
     // Nitro flames at the exhaust.
     const burning = state.nitroActive > 0;

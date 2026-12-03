@@ -78,12 +78,27 @@ export function stageShot(kind, seed = 1) {
     state.headline = 'DRIFT! +120';
     state.headlineTimer = 99;
     placeField(state, state.prog);
-    state._ahead = { name: 'VEX', gapM: SAVE_STATE.gapAheadS * (SAVE_STATE.speedKmh / 3.6) };
-    state._behind = { name: 'JUNO', gapM: SAVE_STATE.gapBehindS * (SAVE_STATE.speedKmh / 3.6) };
+    // Polish (r3): the battle is BESIDE us, not dots down the road.
+    // JUNO and KATO sit alongside the player (a few metres back, flanking
+    // lanes), VEX is pulled to ~10 m ahead — a gap you are closing, not a
+    // car you will never catch. The HUD gap labels read from these
+    // positions (main.js recomputes _ahead/_behind from prog), so the
+    // numbers on screen stay true to the frame.
+    const speed = SAVE_STATE.speedKmh / 3.6;
+    const juno = state.rivals.find((r) => r.id === 'juno');
+    if (juno) { juno.prog = state.prog - 6; juno.d = 3.6; juno.speed = speed * 0.98; }
+    const kato = state.rivals.find((r) => r.id === 'kato');
+    if (kato) { kato.prog = state.prog - 8; kato.d = -4.8; kato.speed = speed * 0.98; }
+    const vex = state.rivals.find((r) => r.id === 'vex');
+    if (vex) { vex.prog = state.prog + 10; vex.d = -3.0; vex.speed = speed; }
+    state._ahead = { name: 'VEX', gapM: 10 };
+    state._behind = { name: 'JUNO', gapM: 6 };
     state._corner = cornerAt(sOf(state.prog));
     state.raining = false;
-    // A drift already in progress: smoke hanging behind the car.
-    state.events = Array.from({ length: 10 }, () => ({ type: 'drift-smoke' }));
+    // No event smoke: the drift trail (skids + smoke on the marks +
+    // speed streaks) is laid once from main.js via stageDriftTrail —
+    // ten events painted twice would stack into one white blob.
+    state.events = [];
     return { state, view: 'race', screen: 'race' };
   }
   if (kind === 'cars') {
@@ -95,7 +110,11 @@ export function stageShot(kind, seed = 1) {
     state.raining = false;
     return { state, view: 'cars', screen: 'cars' };
   }
-  if (kind === 'finish') {
+  // 'finish' and 'victory' stage the SAME finish state (same numbers,
+  // same ledger); only the camera differs — 'finish' is the 30 m chase,
+  // 'victory' is low past the line looking back at the three lead cars.
+  // Shot 4 is a second proof frame, not a repeat of shot 3.
+  if (kind === 'finish' || kind === 'victory') {
     const state = baseRace('ember');
     state.screen = 'finish';
     state.finished = true;
@@ -131,7 +150,7 @@ export function stageShot(kind, seed = 1) {
     state._behind = { name: 'VEX', gapM: 0.9 * (96 / 3.6) };
     state._corner = cornerAt(sOf(state.prog));
     state.events = [];
-    return { state, view: 'race', screen: 'finish' };
+    return { state, view: kind === 'victory' ? 'victory' : 'race', screen: 'finish' };
   }
   if (kind === 'lightsout') {
     const state = createRace('ember');
@@ -155,6 +174,7 @@ export function shotInfo(kind) {
   if (kind === 'cover') return { name: '01-cover.jpg', title: 'Lap 2 — drifting the hairpin behind VEX, ghost −0.2s' };
   if (kind === 'cars') return { name: '02-cars.jpg', title: 'Pick your race, car and perk — 5 events, 3 cars, 3 perks' };
   if (kind === 'finish') return { name: '03-finish.jpg', title: 'VICTORY P1 in the rain — ledger 8,640, championship table' };
+  if (kind === 'victory') return { name: '04-lightsout.jpg', title: 'VICTORY P1 — three cars over the line, ledger 8,640' };
   if (kind === 'lightsout') return { name: '04-lightsout.jpg', title: 'Lights out — eight cars off the line' };
   return { name: 'shot.jpg', title: kind };
 }

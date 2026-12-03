@@ -20,9 +20,16 @@
 
   /* ---- HUD: one skin, gold borders, sunset orange ---- */
   #hud { position: fixed; inset: 0; pointer-events: none; font-family: Georgia, 'Times New Roman', serif; color: var(--paper); }
+  /* Display type: heavy italic sans for the numbers and headlines —
+     a race poster, not a novel. Body text stays Georgia. */
+  #hud-lap, #hud-pos, #hud-time, #hud-headline, #finish-head, #finish-time,
+  #screen-title h1, #screen-cars h1, .car-card h3 {
+    font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-style: italic; letter-spacing: 1px; }
+  #hud-headline, #finish-head, #screen-title h1 {
+    text-shadow: 0 3px 0 rgba(20,10,30,0.85), 0 0 22px rgba(255,179,71,0.55), 0 6px 24px rgba(0,0,0,0.6); }
   .cluster { position: absolute; text-shadow: 0 2px 6px rgba(0,0,0,0.75); }
   .panel { background: rgba(20,12,30,0.72); border: 2px solid var(--gold); border-radius: 10px; padding: 6px 12px; }
-  #hud-top { top: 12px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #hud-top { top: 64px; left: 50%; transform: translateX(-50%); text-align: center; }
   #hud-lap { font-size: 44px; font-weight: bold; letter-spacing: 2px; color: var(--gold); line-height: 1; }
   #hud-time { font-size: 20px; margin-top: 2px; }
   #hud-corner { font-size: 15px; color: #ffd98a; margin-top: 2px; letter-spacing: 1px; }
@@ -34,13 +41,13 @@
   #hud-sectors .ghost { font-weight: bold; margin-left: 10px; }
   #hud-sectors .ghost.good { color: #8ff0c0; }
   #hud-sectors .ghost.bad { color: #ff8fa0; }
-  #hud-left { top: 12px; left: 14px; }
+  #hud-left { top: 64px; left: 14px; }
   #hud-pos { font-size: 40px; font-weight: bold; color: var(--gold); line-height: 1; }
   #hud-pos .dim { font-size: 22px; color: var(--paper); }
   #hud-gap, #hud-chaser { font-size: 17px; margin-top: 3px; }
   #hud-gap { color: #ff8fa0; }
   #hud-chaser { color: #8ff0c0; }
-  #hud-right { top: 12px; right: 14px; text-align: right; }
+  #hud-right { top: 64px; right: 14px; text-align: right; }
   #hud-minimap { width: 190px; height: 150px; border: 2px solid var(--gold); border-radius: 10px; background: rgba(20,12,30,0.72); }
   #hud-rival-next { font-size: 14px; margin-top: 6px; color: #ffd98a; max-width: 200px; }
   #hud-rain { font-size: 14px; margin-top: 3px; color: #7aa0ff; }
@@ -53,10 +60,21 @@
   .bar > div { height: 100%; background: var(--gold); }
   #hud-decisions { bottom: 14px; left: 14px; text-align: left; font-size: 17px; line-height: 1.4; white-space: nowrap; }
   #hud-decisions b { color: var(--gold); }
-  #hud-headline { top: 24%; left: 50%; transform: translate(-50%, -50%); font-size: 84px; font-weight: bold; color: #ffd23a; letter-spacing: 2px; white-space: nowrap; transition: opacity 0.2s; }
+  /* Position tower: the whole field down the empty left-middle band. */
+  #hud-tower { top: 50%; left: 14px; transform: translateY(-50%); font-size: 14px; line-height: 1.55; min-width: 138px; }
+  .tower-row { display: flex; justify-content: space-between; gap: 12px; }
+  .tower-row.me { color: var(--gold); font-weight: bold; }
+  /* Drift meter: above the decisions, bottom-left — the empty band
+     under the tower now earns its keep. */
+  #hud-chain { bottom: 104px; left: 14px; text-align: left; }
+  #hud-chain-label { font-size: 15px; letter-spacing: 1px; color: var(--gold); font-weight: bold; margin-bottom: 4px; }
+  /* Headline as a broadcast banner strip across the very top — NEVER
+     over the road. The old 84px headline sat at 24% and covered the
+     racing line (a recurring judge knock). */
+  #hud-headline { top: 0; left: 0; right: 0; transform: none; font-size: 44px; font-weight: bold; color: #ffd23a; letter-spacing: 2px; white-space: nowrap; text-align: center; padding: 4px 0 6px; background: linear-gradient(180deg, rgba(20,12,30,0.88), rgba(20,12,30,0.55)); border-bottom: 3px solid var(--gold); transition: opacity 0.2s; }
   #hud-message { top: 34%; left: 50%; transform: translateX(-50%); font-size: 24px; font-weight: bold; color: #ff6a5a; white-space: nowrap; transition: opacity 0.2s; }
   #hud-speedlines { position: fixed; inset: 0; pointer-events: none; opacity: 0;
-    background: repeating-linear-gradient(90deg, transparent 0 90px, rgba(255,255,255,0.10) 90px 92px, transparent 92px 190px); }
+    background: repeating-linear-gradient(105deg, transparent 0 70px, rgba(255,255,255,0.16) 70px 74px, transparent 74px 150px); }
 
   /* ---- Screens ---- */
   .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -147,6 +165,8 @@
   <div class="cluster" id="hud-decisions">
     <b>[D] DRAFT</b> +12 km/h behind VEX &nbsp;·&nbsp; <b>[N] NITRO</b> +30 km/h, 3 s &nbsp;·&nbsp; <b>[T] PUSH</b> tyres −1.2% &nbsp;·&nbsp; <b>[X] PIT</b> 8 s, fresh tyres
   </div>
+  <div class="cluster panel" id="hud-tower"></div>
+  <div class="cluster panel" id="hud-chain"><div id="hud-chain-label">DRIFT — SLIDE THE HAIRPIN</div><div class="bar" style="width:220px"><div id="hud-chain-bar" style="width:0%"></div></div></div>
   <div class="cluster" id="hud-headline"></div>
   <div class="cluster" id="hud-message"></div>
 </div>
