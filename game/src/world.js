@@ -2,7 +2,7 @@
 // sound: the node sim imports this file and plays whole races, and the
 // browser renderer reads the same state. One step = one frame (1/60 s).
 
-import { CARS, CHAMPIONSHIP_POINTS, MECHANICS, RIVALS, TRACK } from './config.js';
+import { CARS, CHAMPIONSHIP_POINTS, MECHANICS, RIVALS, SECTORS, TRACK } from './config.js';
 import { poseAt, speedLimitMs, cornerAt } from './track.js';
 
 const KMH = 1 / 3.6;
@@ -43,6 +43,13 @@ export function createRace(carId = 'ember') {
     lap: 1,
     lapStart: 0,
     lapTimes: [],
+    // Sector splits: the HUD prints each sector against the circuit record,
+    // and the ghost delta is the current lap measured against the record lap.
+    sectorIdx: 0,
+    sectorStart: 0,
+    sectorMs: [null, null, null],
+    sectorBestMs: [...TRACK.sectorBestMs],
+    bestLapMs: TRACK.pbMs,
     rivals,
     lights: 0, // 0 off, 1-3 reds, 4 = GO
     lightTimer: 0,
@@ -385,13 +392,41 @@ export function stepRace(state, input, dt) {
   noteTopSpeed(state);
   for (const r of state.rivals) stepRival(state, r, dt);
 
+  // Sector splits: crossing an edge closes the sector that just ended and
+  // compares it with the circuit's record sector. Never wraps backwards.
+  const fracNow = sOf(state.prog) / TRACK.lengthM;
+  let sectorNow = fracNow < SECTORS[0] ? 0 : fracNow < SECTORS[1] ? 1 : 2;
+  while (sectorNow > state.sectorIdx) {
+    const ms = Math.round((state.time - state.sectorStart) * 1000);
+    state.sectorMs[state.sectorIdx] = ms;
+    if (ms < state.sectorBestMs[state.sectorIdx]) {
+      state.sectorBestMs[state.sectorIdx] = ms;
+      pushEvent(state, 'sector-record', { sector: state.sectorIdx + 1, ms });
+    }
+    state.sectorStart = state.time;
+    state.sectorIdx += 1;
+  }
+
   // Laps and the finish.
   const lap = lapOf(state.prog);
   if (lap > state.lap) {
-    state.lapTimes.push((state.time - state.lapStart) * 1000);
+    const lapMs = (state.time - state.lapStart) * 1000;
+    // The last sector ends on the line: whatever the first two sectors did
+    // not use is S3, so the three splits always add up to the lap time.
+    const restMs = lapMs - ((state.sectorMs[0] ?? 0) + (state.sectorMs[1] ?? 0));
+    state.sectorMs[2] = restMs;
+    if (restMs < state.sectorBestMs[2]) {
+      state.sectorBestMs[2] = restMs;
+      pushEvent(state, 'sector-record', { sector: 3, ms: restMs });
+    }
+    state.lapTimes.push(lapMs);
     state.lapStart = state.time;
     state.lap = lap;
-    pushEvent(state, 'lap', { lap, timeMs: state.lapTimes[state.lapTimes.length - 1] });
+    state.sectorMs = [null, null, null];
+    state.sectorIdx = 0;
+    state.sectorStart = state.time;
+    if (state.lapTimes.length > 1 && lapMs < state.bestLapMs) state.bestLapMs = lapMs;
+    pushEvent(state, 'lap', { lap, timeMs: lapMs });
     if (lap > TRACK.laps) {
       finishRace(state);
       return state.events;

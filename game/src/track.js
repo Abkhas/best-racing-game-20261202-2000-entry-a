@@ -1,24 +1,15 @@
-// SUNSET COAST — the track as pure numbers. No THREE here: the sim, the
-// minimap and the 3D renderer all read the same samples, so a corner is the
-// same corner everywhere. Units are metres; the loop is scaled to exactly
-// 4200 m. Travel direction follows the control points in order.
+// The track as pure numbers. No THREE here: the sim, the minimap and the 3D
+// renderer all read the same samples, so a corner is the same corner
+// everywhere. Units are metres; each circuit's loop is scaled to exactly its
+// listed length. Travel direction follows the control points in order.
 
-import { CORNERS, TRACK } from './config.js';
-
-// Control points (x east, z south), in order of travel. The long straight
-// runs along the south edge by the sea; the hairpin bites at the east end;
-// S-curves weave through the middle; the kink cuts the north-west.
-const CONTROL = [
-  [-720, 300], [0, 300], [750, 300], [980, 180], [925, -10], [790, -240],
-  [600, -330], [350, -180], [100, -300], [-150, -160], [-350, -300],
-  [-650, -260], [-880, -60], [-1050, 100], [-950, 235],
-];
+import { CIRCUITS, CORNERS, TRACK } from './config.js';
 
 const SAMPLES = 840;
 
 // Centripetal Catmull-Rom: unlike the uniform version it never loops or
-// overshoots when one segment (the 720 m straight) dwarfs its neighbour
-// (the 230 m corner exit). The loop stays a clean racing line.
+// overshoots when one segment (a 700 m straight) dwarfs its neighbour
+// (a 230 m corner exit). Every circuit stays a clean racing line.
 function catmullRom(p0, p1, p2, p3, t) {
   const d01 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
   const d12 = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
@@ -44,25 +35,25 @@ function catmullRom(p0, p1, p2, p3, t) {
   return [cx, cz];
 }
 
-function buildSamples() {
-  const n = CONTROL.length;
+function buildSamples(control, lengthM) {
+  const n = control.length;
   const raw = [];
   for (let i = 0; i < n; i++) {
-    const p0 = CONTROL[(i - 1 + n) % n];
-    const p1 = CONTROL[i];
-    const p2 = CONTROL[(i + 1) % n];
-    const p3 = CONTROL[(i + 2) % n];
+    const p0 = control[(i - 1 + n) % n];
+    const p1 = control[i];
+    const p2 = control[(i + 1) % n];
+    const p3 = control[(i + 2) % n];
     const per = Math.max(4, Math.round(SAMPLES / n));
     for (let k = 0; k < per; k++) raw.push(catmullRom(p0, p1, p2, p3, k / per));
   }
-  // Arc-length table on the raw loop, then scale so the lap is 4200 m.
+  // Arc-length table on the raw loop, then scale so the lap is lengthM.
   const cum = [0];
   for (let i = 1; i <= raw.length; i++) {
     const a = raw[i - 1];
     const b = raw[i % raw.length];
     cum.push(cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]));
   }
-  const scale = TRACK.lengthM / cum[raw.length];
+  const scale = lengthM / cum[raw.length];
   const pts = raw.map(([x, z]) => [x * scale, z * scale]);
   const arc = [0];
   for (let i = 1; i <= pts.length; i++) {
@@ -72,10 +63,10 @@ function buildSamples() {
   }
   // Curvature per sample: turn rate of the tangent, |dθ/ds|.
   const curve = pts.map((_, i) => {
-    const n = pts.length;
-    const a = pts[(i - 1 + n) % n];
+    const m = pts.length;
+    const a = pts[(i - 1 + m) % m];
     const b = pts[i];
-    const c = pts[(i + 1) % n];
+    const c = pts[(i + 1) % m];
     const t0 = Math.atan2(b[1] - a[1], b[0] - a[0]);
     const t1 = Math.atan2(c[1] - b[1], c[0] - b[0]);
     let d = t1 - t0;
@@ -90,10 +81,45 @@ function buildSamples() {
     for (let k = -3; k <= 3; k++) sum += curve[(i + k + curve.length) % curve.length];
     return sum / 7;
   });
-  return { pts, arc, curve: smooth, total: arc[pts.length] };
+  const min = { x: Infinity, z: Infinity };
+  const max = { x: -Infinity, z: -Infinity };
+  for (const [x, z] of pts) {
+    if (x < min.x) min.x = x;
+    if (x > max.x) max.x = x;
+    if (z < min.z) min.z = z;
+    if (z > max.z) max.z = z;
+  }
+  return { pts, arc, curve: smooth, total: arc[pts.length], min, max };
 }
 
-const DATA = buildSamples();
+let DATA = buildSamples(CIRCUITS[0].control, CIRCUITS[0].lengthM);
+const CACHE = new Map([[CIRCUITS[0].id, DATA]]);
+
+// Switch the live circuit: TRACK and CORNERS are mutated in place (their
+// identity is shared by world.js, the HUD and the renderer), the samples are
+// rebuilt, and the minimap cache is warmed for the select screen.
+export function useCircuit(id) {
+  const circuit = CIRCUITS.find((c) => c.id === id) ?? CIRCUITS[0];
+  TRACK.id = circuit.id;
+  TRACK.name = circuit.name;
+  TRACK.sub = circuit.sub;
+  TRACK.lengthM = circuit.lengthM;
+  TRACK.laps = circuit.laps;
+  TRACK.accent = circuit.accent;
+  TRACK.glow = circuit.glow;
+  TRACK.cornerSpeedKmh = circuit.cornerSpeedKmh;
+  TRACK.pbMs = circuit.pbMs;
+  TRACK.sectorBestMs = [...circuit.sectorBestMs];
+  CORNERS.length = 0;
+  for (const c of circuit.corners) CORNERS.push({ ...c });
+  if (!CACHE.has(circuit.id)) CACHE.set(circuit.id, buildSamples(circuit.control, circuit.lengthM));
+  DATA = CACHE.get(circuit.id);
+  return circuit;
+}
+
+export function activeCircuit() {
+  return CIRCUITS.find((c) => c.id === TRACK.id) ?? CIRCUITS[0];
+}
 
 function wrapS(s) {
   let v = s % TRACK.lengthM;
@@ -135,7 +161,7 @@ export function poseAt(s) {
 }
 
 // Speed limit (m/s) from the corner table: the hairpin forces 68 km/h, the
-// S-curves 150, the kink 210, the straight 242 — with an 80 m braking blend
+// esses 150, the kink 210, the straight 242 — with an 80 m braking blend
 // into each corner so late braking is a real decision, not a cliff.
 export function speedLimitMs(s) {
   const frac = wrapS(s) / TRACK.lengthM;
@@ -191,22 +217,30 @@ export function trackLength() {
   return DATA.total;
 }
 
-// Minimap: the loop normalised into a 0..1 box, plus the finish line spot.
-export function minimapPoints() {
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  for (const [x, z] of DATA.pts) {
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (z < minZ) minZ = z;
-    if (z > maxZ) maxZ = z;
+export function trackBounds() {
+  return { min: DATA.min, max: DATA.max };
+}
+
+// Minimap: a circuit's loop normalised into a 0..1 box, plus the finish line
+// spot. Takes an id so the select screen can draw all three cards without
+// switching the live circuit.
+export function minimapFor(id) {
+  if (!CACHE.has(id)) {
+    const c = CIRCUITS.find((x) => x.id === id) ?? CIRCUITS[0];
+    CACHE.set(id, buildSamples(c.control, c.lengthM));
   }
-  const w = maxX - minX || 1;
-  const h = maxZ - minZ || 1;
+  const d = CACHE.get(id);
+  const w = d.max.x - d.min.x || 1;
+  const h = d.max.z - d.min.z || 1;
   return {
-    points: DATA.pts.map(([x, z]) => [(x - minX) / w, (z - minZ) / h]),
-    start: [(DATA.pts[0][0] - minX) / w, (DATA.pts[0][1] - minZ) / h],
+    points: d.pts.map(([x, z]) => [(x - d.min.x) / w, (z - d.min.z) / h]),
+    start: [(d.pts[0][0] - d.min.x) / w, (d.pts[0][1] - d.min.z) / h],
     pad: { x: 0.08, y: 0.08 },
   };
+}
+
+export function minimapPoints() {
+  return minimapFor(TRACK.id);
 }
 
 export function sampleCount() {

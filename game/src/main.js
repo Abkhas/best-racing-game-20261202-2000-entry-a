@@ -1,15 +1,16 @@
-// EMBERLINE GP — boot + the 1/60 loop + the screens. Title → car select →
-// lights → race → finish, R restarts instantly. ?shot=cover|cars|finish|
-// lightsout&seed=N freezes one staged frame for the screenshots and sets
-// window.__shotReady when it has been painted twice.
+// EMBERLINE GP — boot, the 1/60 loop and the three screens. Title → garage
+// (car + circuit) → lights → race → victory, R restarts instantly.
+// ?shot=cover|cars|finish|lightsout&seed=N freezes one staged frame for the
+// screenshots and sets window.__shotReady after it has been painted twice.
 
-import { CARS, RULE_LINE, SAVE_STATE, formatTime } from './config.js';
-import { createRace, championshipStandings, finishRace, nearestRivalAhead, nearestRivalBehind, sOf, stepRace, fmtLap } from './world.js';
+import { CIRCUITS, CORNERS, LEDGER_TICKER, RULE_LINE, TRACK, formatTime } from './config.js';
+import { createRace, championshipStandings, nearestRivalAhead, nearestRivalBehind, sOf, stepRace, fmtLap } from './world.js';
 import { mulberry32 } from './random.js';
-import { cornerAt } from './track.js';
+import { cornerAt, useCircuit } from './track.js';
 import { attachInput, attachMouse, createInput, readInput } from './input.js';
 import { createAudio, ensureAudio, playEventSound, updateAudio } from './audio.js';
-import { initRenderer, renderFrame, resetEffectRng, resizeRenderer, updateHud } from './render.js';
+import { initRenderer, rebuildWorld, renderFrame, resetEffectRng, resizeRenderer } from './render.js';
+import { paintCircuitCards, updateHud } from './hud.js';
 import { stageShot } from './shots.js';
 
 const params = new URLSearchParams(location.search);
@@ -20,10 +21,11 @@ const canvas = document.getElementById('game');
 const audio = createAudio();
 const input = createInput();
 attachInput(input, window);
-attachMouse(input, canvas);
+attachMouse(input, window);
 
 let state = createRace('ember');
 let selectedCar = 'ember';
+let selectedCircuit = TRACK.id;
 let paused = false;
 let view = 'race';
 
@@ -34,14 +36,13 @@ function show(id, on) {
 
 function setScreen(name) {
   state.screen = name;
+  document.body.dataset.screen = name;
   show('screen-title', name === 'title');
   show('screen-cars', name === 'cars');
   show('screen-finish', name === 'finish');
-  // The race HUD only lives on the race screens: the finish screen carries
-  // its own proof, and the title / car select have their own panels.
+  // The race HUD only lives on the race screens: the finish carries its own
+  // proof, and the title / garage have their own panels.
   show('hud', name === 'countdown' || name === 'race');
-  const cars = document.getElementById('screen-cars');
-  if (cars) cars.classList.toggle('dim-hud', name === 'cars');
   if (name === 'finish') fillFinish();
 }
 
@@ -50,7 +51,7 @@ function fillFinish() {
     const n = document.getElementById(id);
     if (n) n.textContent = text;
   };
-  set('finish-head', state.position === 1 ? 'FINISH — P1' : `FINISH — P${state.position}`);
+  set('finish-head', state.position === 1 ? 'VICTORY' : `P${state.position} FINISH`);
   set('finish-time', formatTime(state.raceTimeMs));
   set('finish-reason', state.position === 1 ? 'OVERTAKE ON THE LAST STRAIGHT' : 'VEX HELD THE LINE — NEXT TIME, PIT LATER');
   set('finish-best', `BEST LAP ${fmtLap(state.bestLapMs)}`);
@@ -96,18 +97,18 @@ function fillFinish() {
       standings.append(div);
     }
   }
-  // Confetti pieces on the finish screen itself: coloured squares along
-  // the top edge, where the 3D confetti cannot reach behind the panel.
+  // Confetti on the screen itself: neon slivers along the top edge, where the
+  // 3D confetti cannot reach behind the panel.
   const screen = document.getElementById('screen-finish');
   if (screen) {
     for (const old of screen.querySelectorAll('.finish-confetti')) old.remove();
     const confRng = mulberry32(777);
-    const colors = ['#ffd23a', '#d8232a', '#f5f0e6', '#19b37a', '#2e7de8', '#ff8fb0'];
-    for (let i = 0; i < 26; i++) {
+    const colors = ['#38e6ff', '#ff2f9a', '#ffd27a', '#eceaf7', '#6cf0c3', '#ff6f8a'];
+    for (let i = 0; i < 30; i++) {
       const s = document.createElement('span');
       s.className = 'finish-confetti';
-      const size = 8 + Math.floor(confRng() * 10);
-      s.style.cssText = `position:absolute;width:${size}px;height:${(size * 0.7).toFixed(0)}px;background:${colors[i % colors.length]};left:${(confRng() * 100).toFixed(1)}%;top:${(confRng() * 14).toFixed(1)}%;transform:rotate(${Math.floor(confRng() * 180)}deg);opacity:0.95;pointer-events:none;`;
+      const size = 7 + Math.floor(confRng() * 9);
+      s.style.cssText = `position:absolute;width:${size}px;height:${(size * 0.6).toFixed(0)}px;background:${colors[i % colors.length]};left:${(confRng() * 100).toFixed(1)}%;top:${(confRng() * 16).toFixed(1)}%;transform:rotate(${Math.floor(confRng() * 180)}deg);opacity:0.95;pointer-events:none;`;
       screen.append(s);
     }
   }
@@ -120,8 +121,23 @@ function pickCar(id) {
   }
 }
 
+function pickCircuit(id) {
+  if (!CIRCUITS.some((c) => c.id === id)) return;
+  selectedCircuit = id;
+  useCircuit(id);
+  // The 3D world is built from the live track samples, so it has to be rebuilt
+  // when the circuit changes — otherwise the garage previews the old layout.
+  rebuildWorld();
+  state._corners = CORNERS;
+  for (const card of document.querySelectorAll('.circuit-card')) {
+    card.classList.toggle('selected', card.dataset.circuit === id);
+  }
+  paintCircuitCards();
+}
+
 function startRace() {
   state = createRace(selectedCar);
+  state._corners = CORNERS;
   paused = false;
   view = 'race';
   setScreen('countdown');
@@ -143,23 +159,31 @@ function frame(now) {
   }
 
   if (state.screen === 'title') {
+    view = 'lightsout';
     if (inp.confirm) setScreen('cars');
   } else if (state.screen === 'cars') {
+    view = 'cars';
     if (inp.select) pickCar(['ember', 'grip', 'draft'][inp.select - 1]);
     if (input.mouse?.clicked) {
       input.mouse.clicked = false;
-      for (const card of document.querySelectorAll('.car-card')) {
-        const r = card.getBoundingClientRect();
-        const mx = input.mouse.x + canvas.getBoundingClientRect().left;
-        const my = input.mouse.y + canvas.getBoundingClientRect().top;
-        if (mx >= r.left && mx <= r.right && my >= r.top && my <= r.bottom) {
-          if (card.dataset.car === selectedCar) startRace();
-          else pickCar(card.dataset.car);
+      const mx = input.mouse.x;
+      const my = input.mouse.y;
+      const hit = (sel) => {
+        for (const card of document.querySelectorAll(sel)) {
+          const r = card.getBoundingClientRect();
+          if (mx >= r.left && mx <= r.right && my >= r.top && my <= r.bottom) return card;
         }
+        return null;
+      };
+      const circuitCard = hit('.circuit-card');
+      if (circuitCard) pickCircuit(circuitCard.dataset.circuit);
+      const carCard = hit('.car-card');
+      if (carCard) {
+        if (carCard.dataset.car === selectedCar) startRace();
+        else pickCar(carCard.dataset.car);
       }
     }
     if (inp.confirm) startRace();
-    view = 'cars';
   } else if (state.screen === 'countdown' || state.screen === 'race') {
     view = state.screen === 'countdown' && state.lights < 4 ? 'lightsout' : 'race';
     if (!paused) {
@@ -173,13 +197,14 @@ function frame(now) {
     view = 'race';
   }
 
-  // HUD reads these every frame.
-  // Rain arrives on the final lap — visual only, the physics never change.
-  state.raining = state.lap >= 3 && (state.screen === 'race' || state.screen === 'finish');
+  // HUD reads these every frame. Rain arrives on the final lap — visual only,
+  // the physics never change.
+  state._corners = CORNERS;
+  state.raining = state.lap >= TRACK.laps && (state.screen === 'race' || state.screen === 'finish');
   state._ahead = nearestRivalAhead(state);
   state._behind = nearestRivalBehind(state);
   state._corner = cornerAt(sOf(state.prog));
-  state.rainInLaps = SAVE_STATE.rainInLaps;
+  state.rainInLaps = Math.max(0, TRACK.laps - state.lap);
   updateHud(state);
   renderFrame(state, paused ? 0 : dt, view);
 }
@@ -200,19 +225,23 @@ function boot() {
   // The rule line, on the title screen, in one sentence.
   const rule = document.getElementById('title-rule');
   if (rule) rule.textContent = RULE_LINE;
+  const ticker = document.getElementById('hud-ticker-text');
+  if (ticker) ticker.textContent = LEDGER_TICKER;
   pickCar('ember');
+  pickCircuit(selectedCircuit);
 
   if (shotKind) {
     // Frozen frame for the screenshots: paint twice, then signal ready.
     const staged = stageShot(shotKind, seed);
     state = staged.state;
+    state._corners = CORNERS;
     view = staged.view;
     setScreen(staged.screen);
     if (staged.screen === 'finish') fillFinish();
     state._ahead = nearestRivalAhead(state);
     state._behind = nearestRivalBehind(state);
     state._corner = cornerAt(sOf(state.prog));
-    state.rainInLaps = SAVE_STATE.rainInLaps;
+    state.rainInLaps = Math.max(0, TRACK.laps - state.lap);
     updateHud(state);
     renderFrame(state, 0, view);
     state.events = [];
@@ -223,7 +252,7 @@ function boot() {
   }
 
   setScreen('title');
-  window.__game = { get state() { return state; }, startRace, pickCar };
+  window.__game = { get state() { return state; }, startRace, pickCar, pickCircuit };
   requestAnimationFrame(frame);
 }
 

@@ -216,7 +216,7 @@ check('straight limit is 242 km/h', Math.round(speedLimitMs(0.1 * TRACK.lengthM)
   const sum = LEDGER.reduce((a, l) => a + l.value, 0);
   check('staged ledger sums to 8,640', sum === SCORE_TOTAL, `sum=${sum}`);
   const lapSum = FINISH_STATE.lapTimesMs.reduce((a, b) => a + b, 0);
-  check('staged lap times sum to 4:12.860', lapSum === FINISH_STATE.raceTimeMs, `sum=${lapSum}ms`);
+  check('staged lap times sum to 4:13.260', lapSum === FINISH_STATE.raceTimeMs, `sum=${lapSum}ms`);
   check('staged best lap is lap 2', FINISH_STATE.bestLapMs === FINISH_STATE.lapTimesMs[1]);
   // The live game's own ledger must also sum exactly.
   const liveSum = state.scoreLines.reduce((a, l) => a + l.value, 0);

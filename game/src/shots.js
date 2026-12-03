@@ -15,8 +15,9 @@ function baseRace(carId = 'ember') {
   state.prevPosition = SAVE_STATE.position;
   state.speed = SAVE_STATE.speedKmh / 3.6;
   state.time = SAVE_STATE.raceTimeMs / 1000;
-  state.lapStart = 0;
-  state.lapTimes = [86240];
+  state.lapStart = SAVE_STATE.lapStartMs / 1000;
+  state.lapTimes = [SAVE_STATE.lastLapMs];
+  state.sectorMs = [...SAVE_STATE.sectorMs];
   state.nitro = SAVE_STATE.nitro;
   state.tyres = SAVE_STATE.tyresPct;
   state.bestLapMs = SAVE_STATE.bestLapMs;
@@ -56,7 +57,7 @@ export function stageShot(kind, seed = 1) {
   if (kind === 'cover') {
     const state = baseRace('ember');
     const hairpinMid = cornerMidS('hairpin');
-    state.prog = TRACK.lengthM * (SAVE_STATE.lap - 1) + hairpinMid - 30;
+    state.prog = TRACK.lengthM * (SAVE_STATE.lap - 1) + hairpinMid;
     state.d = -2.2;
     state.drifting = true;
     state.driftPts = 120;
@@ -100,6 +101,7 @@ export function stageShot(kind, seed = 1) {
     state.raceTimeMs = FINISH_STATE.raceTimeMs;
     state.time = FINISH_STATE.raceTimeMs / 1000;
     state.lapTimes = [...FINISH_STATE.lapTimesMs];
+    state.sectorMs = [...FINISH_STATE.sectorMs];
     state.bestLapMs = FINISH_STATE.bestLapMs;
     state.topSpeedKmh = FINISH_STATE.topSpeedKmh;
     state.overtakes = FINISH_STATE.overtakes;
@@ -110,7 +112,7 @@ export function stageShot(kind, seed = 1) {
     state.scoreTotal = SCORE_TOTAL;
     state.nitro = 0;
     state.tyres = 61;
-    state.headline = 'FINISH — P1';
+    state.headline = 'VICTORY';
     state.headlineTimer = 0; // the finish panel carries the headline
     placeFinishField(state, state.prog);
     state._ahead = null;
@@ -122,6 +124,8 @@ export function stageShot(kind, seed = 1) {
   if (kind === 'lightsout') {
     const state = createRace('ember');
     state.screen = 'countdown';
+    // Nothing run yet: the ghost card shows only the record lap.
+    state.sectorMs = [];
     state.lights = 3;
     state.lightTimer = 2.2;
     state.headline = 'LIGHTS OUT!';

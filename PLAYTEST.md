@@ -150,3 +150,102 @@ Enter → setScreen path is untouched).
   all 1280×800, all under the 256 KiB cap.
 - Not done here (parent): bundle, kit-check, duel-gate, submit. Target r3
   21:00 WIB; r2 15:00 rides on the live v1 entry.
+
+---
+
+# NIGHT SERIES ROUND — look-first challenger (03 Dec ~11:00–14:20 WIB)
+
+The neighbours above us (ranks 45–49 in r1) win on **race feel / speed**,
+**car & track identity**, **scale proof on screen** and plain craft. Deepen
+covered identity and proof with dials and ledgers, but the entry still looked
+like the same bright afternoon demo. This round is a look pass that keeps every
+one of those levers legible at 1280×800.
+
+**Look chosen: night neon city.** Sunset is the default racer look; a night
+city gives us a stronger silhouette (lit skyline, glowing kerbs and walls),
+free contrast for the HUD (cyan/magenta on near-black violet), and a natural
+excuse for underglow, neon signage and rain. Everything that had to read —
+car numbers and plates, the 0–300 dial, the ledger, the finish — was re-checked
+against the darker frame rather than assumed.
+
+## What changed
+
+- **World (`world.js`, `scene.js`, `textures.js`):** near-black violet asphalt
+  (`#141020` family) with a wet sheen, cyan kerbs, magenta catch fencing,
+  emissive wall strips, procedurally lit skyline blocks either side, neon sign
+  gantries over the road, and a low violet fog that hides the horizon cut.
+  Cars get underglow pools and brighter brake/rain light emissives.
+- **Car mesh (`carMesh.js`):** spoiler rebuilt as a body-coloured wing with a
+  separate `wingEdge` accent so it reads as a wing and not a floating plank on
+  a dark road; number plates and roof decals are now unlit/emissive so they
+  survive the night grading.
+- **HUD (`hud.js`):** dial redrawn with a cyan track, magenta redline and a
+  brighter needle; speed text supports three digits at 1280×800; the ghost
+  delta only draws when there is a real sector time to diff; split rows show
+  S1/S2/S3 with signed deltas; minimap draws the selected circuit.
+- **Circuits (`track.js`, `config.js`):** Sunset Coast geometry untouched
+  (840 samples, 4200 m, sectors 0.35/0.72). Neon Mile (3.6 km, 10 corners,
+  PB 1:14.320) and Cinder Pass (4.8 km, 14 corners, PB 1:35.180) are additive
+  circuits via `useCircuit(id)`; `minimapFor(id)` gives the garage cards their
+  own maps. Garage now shows 3 car cards (EMBER #7, GRIP #3, DRAFT #21) and 3
+  circuit cards.
+- **Screens:** `setScreen()` writes `body.dataset.screen`, so the title,
+  garage, race and finish layouts can hide each other's furniture instead of
+  stacking (the old bug: finish proof panels sat on the speedo and the bottom
+  ticker).
+- **Numbers (`config.js`):** cover staged at lap 2, 1:55.020, 247 km/h,
+  DRIFT! +120, ghost −0.41; finish 4:13.260 with laps 86.240 / 83.410 /
+  83.610 (lap 2 best), splits 29.270 / 31.070 / 23.270, top 268 km/h, ledger
+  sums 8,640, `SCALE` ledger = 3 circuits / 3 cars / 7 rivals / 12 corners /
+  8 drivers / 268 km/h.
+
+## Eye-check cycles (7)
+
+Each cycle is a real capture at 1280×800 — a throwaway CDP script driving
+headless Chrome against `?shot=…` staging (not Chrome `--screenshot`, which
+fired before the scene was drawn) — viewed before the next change.
+
+1. First night capture: silhouette good, but the asphalt was so dark the road
+   edges vanished and the cyan kerbs read as floating dashes. Raised road
+   value, thickened kerb geometry, added the fog floor.
+2. Cover: dial legible, but the ghost row showed **−82.30 s** — the grid-start
+   progress wrapped through `sOf(prog)` and faked a huge gain. Gated the delta
+   on `state.sectorMs[0] != null`; the staged cover now shows −0.41.
+3. Garage: three cars were placed 6 m apart on one 11 m track sample, so they
+   merged into one blob behind the cards. Spots moved to distinct samples,
+   camera to 17 m; EMBER's nose still clipped the left edge.
+4. Garage again at 19 m: all three cars and all three plates (7 / 3 / 21)
+   read, and the three minimaps are visibly different shapes.
+5. Finish: proof panels overlapped the dial and the ticker, and a confetti
+   sprite landed on the BEST LAP line. Hid the ticker on finish, dropped the
+   speedo to `bottom: 60px`, restaged the winning car into the open
+   lower-right corner clear of both panels and the PRESS R hint.
+6. Lights-out: the camera sat behind a wall of rivals. Moved it to show P8
+   with the field strung out ahead, 0 km/h on the dial, LIGHTS OUT! banner
+   clear of the car numbers.
+7. Live circuit switch: selecting Neon Mile kept the **Sunset road geometry**
+   — the minimap, PB and splits changed but the 3D world did not.
+   `pickCircuit` now calls `rebuildWorld()` (which also rebuilds the cars),
+   and `useCircuit` mutates `TRACK.pbMs` / `TRACK.sectorBestMs` so the HUD's
+   record split is the selected circuit's. Verified live on Neon Mile
+   (PB 1:14.320, REC 26.480 / 27.150 / 20.690) and Cinder Pass (1:35.180,
+   31.840 / 37.260 / 26.080), each with its own geometry.
+
+## Supersedes the r1 numbers
+
+The Deepen round above is historical. It reported **4:12.860** and the old
+screenshot bytes (102,215 / 96,004 / 110,891 / 91,095 B). The shipped night
+build stages **4:13.260** (ledger still 8,640) and re-shoots all four frames.
+
+## Verification (this round)
+
+- `node sim.mjs` — **SIM: ALL CHECKS PASSED** (finish time 4:13.260, ledger
+  8,640, best lap = lap 2, live ledger also sums exactly).
+- Run-gate: `MAKEFUN_OUTPUT_DIR=/tmp/emberline-out node main.ts` — exit 0,
+  dossier.json 1,046,821 B, 4 images copied.
+- Screenshots (all 1280×800, all ≤256 KiB):
+  `01-cover.jpg` 183,258 B · `02-cars.jpg` 178,444 B · `03-finish.jpg`
+  123,139 B · `04-lightsout.jpg` 189,581 B.
+- `game/` is 15 files / 809,557 B; `game/index.html` 19,236 B (caps: 993
+  entries, 48 MiB, 1 MiB per text file — well inside).
+- Not done (by instruction): push, bundle, submit.

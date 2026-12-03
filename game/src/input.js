@@ -69,10 +69,11 @@ export function readInput(input) {
   return out;
 }
 
-// Mouse: click the car cards on the select screen, click to confirm.
-export function attachMouse(input, element) {
+// Mouse: click the car and circuit cards on the garage screen. Listens on the
+// window so the DOM cards above the canvas still register.
+export function attachMouse(input, element = globalThis) {
   const handler = (e) => {
-    const rect = element.getBoundingClientRect();
+    const rect = typeof element.getBoundingClientRect === 'function' ? element.getBoundingClientRect() : { left: 0, top: 0 };
     input.mouse = { x: e.clientX - rect.left, y: e.clientY - rect.top, clicked: true };
   };
   element.addEventListener('pointerdown', handler);

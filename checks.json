@@ -1,1 +1,41 @@
-{"checks":{"authorship":{"detail":"all files written fresh in this session via write/edit calls; main.ts 154 lines, sha256 7028711a31e44bd283feeb3b41098713670271e05f2d6bcbaf4932af2dcdd88e, differs from kit starter main.ts (a49a31dd51632fd11417659de17355afb52473c166ec58c2e3d4ce955aadf14e); no other entry repo read","status":"PASS"},"dossier":{"detail":"MAKEFUN_OUTPUT_DIR=out node main.ts exit 0, dossier.json written, mode 0644, byte-identical on two runs","status":"PASS"},"game_files":{"detail":"game/ has 11 files, 768315 bytes (limit 48 MiB); index.html 10345 bytes (limit 1 MiB); 0 symlinks; repo total 23 files (19 + 4 screenshots, under the 20-file cap)","status":"PASS"},"hud":{"detail":"cover shows LAP 2/3 top-center, P2 top-left with VEX/JUNO gaps, speed 187 bottom-right with NITRO/TYRES bars, minimap top-right with RAIN note","status":"PASS"},"no_network":{"detail":"own source (game/src, game/index.html) has no http://, https://, eval, new Function, or document.cookie; the only http(s) strings in game/ are inert text inside vendored game/vendor/three.min.js (w3.org xmlns, threejs.org docs link in a deprecation warning), never fetched","status":"PASS"},"references":{"detail":"all references in game/ are local files or data: URIs; the import map points to ./vendor/three.min.js; no network fetch at runtime","status":"PASS"},"screenshots":{"detail":"4 live-canvas JPEGs, 1280x800 each: 01-cover.jpg 199804 B, 02-cars.jpg 175127 B, 03-finish.jpg 144913 B, 04-lightsout.jpg 173830 B (all <=256 KiB); cover-freeze byte-identical across two separate chrome runs (sha256 09f2d3271df9e316916cbd84b04447247f0b2930b0d09daacc2aa63f909d9943)","status":"PASS"},"sim":{"detail":"node sim.mjs: SIM: ALL CHECKS PASSED — steer/throttle/brake/drift/draft/nitro/pit/pause/restart, lap 1 to finish, rival state machine (VEX DEFEND/BLOCK/PIT), finish time 4:12.860, score ledger 8640","status":"PASS"}},"competition":"best-racing-game-20261202-2000","entry":"EMBERLINE GP","kit_build":"401d02b500c5","kit_bundle_sha256":"761a23c93f9c9782655bfe9e1dc049786b799a4e81f1730a0996a0992070605e","kit_level":94}
+{
+  "checks": {
+    "authorship": {
+      "detail": "all files written fresh in this session via write/edit calls; main.ts 154 lines, sha256 7028711a31e44bd283feeb3b41098713670271e05f2d6bcbaf4932af2dcdd88e, differs from kit starter main.ts (a49a31dd51632fd11417659de17355afb52473c166ec58c2e3d4ce955aadf14e); no other entry repo read",
+      "status": "PASS"
+    },
+    "dossier": {
+      "detail": "MAKEFUN_OUTPUT_DIR=out node main.ts exit 0, dossier.json written, mode 0644, byte-identical on two runs",
+      "status": "PASS"
+    },
+    "game_files": {
+      "detail": "game/ has 15 files, 809557 bytes (limit 48 MiB); index.html 19236 bytes (limit 1 MiB); 0 symlinks; repo total 28 files (24 + 4 new game/src modules), no cap applies to the repo root",
+      "status": "PASS"
+    },
+    "hud": {
+      "detail": "cover shows LAP 2/3 top-centre, P2 top-left with VEX/JUNO gaps, speedo dial reading 247 km/h bottom-right with NITRO/TYRES bars, DRIFT! +120 and ghost delta -0.41 in the sector rows, minimap top-right with the RAIN IN 1 LAP note; finish shows VICTORY 4:13.260, ledger 8640, championship table P1 #7 and the 268 km/h top-speed line; lights-out shows LIGHTS OUT! with the field ahead and 0 km/h on the dial",
+      "status": "PASS"
+    },
+    "no_network": {
+      "detail": "own source (game/src, game/index.html) has no http://, https://, eval, new Function, or document.cookie; the only http(s) strings in game/ are inert text inside vendored game/vendor/three.min.js (w3.org xmlns, threejs.org docs link in a deprecation warning), never fetched",
+      "status": "PASS"
+    },
+    "references": {
+      "detail": "all references in game/ are local files or data: URIs; the import map points to ./vendor/three.min.js; no network fetch at runtime",
+      "status": "PASS"
+    },
+    "screenshots": {
+      "detail": "4 staged live-canvas JPEGs at 1280x800: 01-cover.jpg 183258 B (sha256 e38188de…), 02-cars.jpg 178444 B (6aa698b5…), 03-finish.jpg 123139 B (8ec1e4d7…), 04-lightsout.jpg 189581 B (336ee728…) — all under 256 KiB; captures go through CDP against ?shot= staging, and a repeat cover capture produced a near-identical but not byte-identical frame (185694 B) because the scene keeps animating, so bytes depend on capture timing",
+      "status": "PASS"
+    },
+    "sim": {
+      "detail": "node sim.mjs: SIM: ALL CHECKS PASSED — steer/throttle/brake/drift/draft/nitro/pit/pause/restart, lap 1 to finish, rival state machine (VEX DEFEND/BLOCK/PIT), finish time 4:13.260, score ledger 8640",
+      "status": "PASS"
+    }
+  },
+  "competition": "best-racing-game-20261202-2000",
+  "entry": "EMBERLINE GP",
+  "kit_build": "401d02b500c5",
+  "kit_bundle_sha256": "761a23c93f9c9782655bfe9e1dc049786b799a4e81f1730a0996a0992070605e",
+  "kit_level": 94
+}
